@@ -65,11 +65,15 @@ Both D2 targets (≤ 3.0 s) are met on the kernel clock. Pre-kernel time
 - **Open:** #30 (lazy CJK font; needs K's check that Japanese/Chinese
   titles still draw) and #33 (picoarch audio after core load; held until
   the Nano has a good SD card).
-- **Device:** the Nano's SD card is failing (2026-12-14): 117 of 226 GBA
-  zips failed their CRC, FAT itself consistent, repeated mmc read
-  timeouts, share remounted read-only. The GBA load failures K saw come
-  from this, not from the boot changes. The card backup was repaired
-  from RomM and an older copy (2026-12-15); new card pending.
+- **Device:** ROM files on the Nano's SD card were corrupt (2026-12-14):
+  117 of 226 GBA zips failed their CRC, while the FAT itself was
+  consistent; the Nano logged repeated mmc read timeouts and remounted
+  the share read-only. This explains the GBA load failures K saw; the
+  boot changes do not write ROM files. The emptied card then passed a
+  full H2testw write/verify (2026-12-15), so it is neither fake-capacity
+  nor plainly failing: the cause is open (suspects: writes over MOUNT
+  USB, or the Nano's SD interface, see the read timeouts). The card
+  backup was repaired from RomM and an older copy (2026-12-15).
 - **Next steps (from handoff 1.6):** find why picoarch's `core_open`
   ends at ~1.49 s (marks inside `core_open`; check the gpSP `rw` remount);
   kernel: pwm_backlight 76 ms (needs an `initcall_debug` boot), UART
