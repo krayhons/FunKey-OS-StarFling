@@ -36,7 +36,52 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D8 | Keep Recovery (`p1`) and the FN+START recovery entry working at all times. | plan |
 | D9 | **USB-C audio is required** (the RG Nano has no 3.5 mm jack). Keep it, but take it off the boot critical path: deferred loading, smarter detection, event-driven switching (task 1.5a). | K |
 | D10 | Reference core for the resume-to-game target: **GBA (gpsp)**. | K |
-| D11 | Plan approved 2026-10-22. Next step: Phase 0 in a new Claude Code chat. | K |
+| D11 | Plan approved 2026-10-22. Phase 0 done 2026-10-23; Phase 1 in progress since (see Status). | K |
+| D12 | Boot timing is a runtime switch, not a debug build: marks go to the kernel log while `/mnt/starfling-boot/` exists (handoff 1.1). | plan |
+| D13 | Baseline is StarFling 0.1.0 with the 1.1 instrumentation; reference game for the resume path is *Anguna - Warriors of Virtue.gba* on gpSP (handoff 1.2). | K |
+| D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
+| D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
+
+## Status (updated 2026-12-15, after #34)
+
+Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
+reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
+on Instant Play resume.
+
+| Point | menu | game | Source |
+|---|---:|---:|---|
+| Baseline (1.2) | 3.943 s | 2.273 s | `BASELINE.md`, handoff 1.2 |
+| `master` through #22 | 2.170 s | 1.180 s | handoff 1.6 |
+| `master` today (through #34) | ~1.86 s | 1.032 s | handoff 1.6; measured with #30 also installed |
+
+Both D2 targets (≤ 3.0 s) are met on the kernel clock. Pre-kernel time
+(U-Boot, power-on) is still unmeasured: the phone-video round is open.
+
+- **Merged:** #3, #4, #6–#29, #31, #32, #34 (instrumentation, baseline,
+  userspace init, RetroFE patches 0020–0027 and 0029–0030, SDL lazy
+  keymaps, deadline I/O scheduler, `share` directory listing, kernel
+  #19/#20, handoffs through 1.6). #34 merged the hand-checked #24–#26,
+  #28, #29, #31 and #32 together (K's checks 2026-12-14, CI green).
+- **Open:** #30 (lazy CJK font; needs K's check that Japanese/Chinese
+  titles still draw) and #33 (picoarch audio after core load; held until
+  the Nano has a good SD card).
+- **Device:** ROM files on the Nano's SD card were corrupt (2026-12-14):
+  117 of 226 GBA zips failed their CRC, while the FAT itself was
+  consistent; the Nano logged repeated mmc read timeouts and remounted
+  the share read-only. This explains the GBA load failures K saw; the
+  boot changes do not write ROM files. The emptied card then passed a
+  full H2testw write/verify (2026-12-15), so it is neither fake-capacity
+  nor plainly failing: the cause is open (suspects: writes over MOUNT
+  USB, or the Nano's SD interface, see the read timeouts). The card
+  backup was repaired from RomM and an older copy (2026-12-15).
+- **Next steps (from handoff 1.6):** find why picoarch's `core_open`
+  ends at ~1.49 s (marks inside `core_open`; check the gpSP `rw` remount);
+  kernel: pwm_backlight 76 ms (needs an `initcall_debug` boot), UART
+  console 21 ms (trimming unused config options only saved 70 KB of
+  zImage, ~3 ms of SD reads, and was dropped 2026-12-14); phone-video
+  round; 1.5a USB-C audio; 1.6 U-Boot; 1.8 regression pass.
+- The latest handoff in `handoff/` is the source of truth for device state
+  and open hand checks; this table is updated when a handoff lands.
 
 ## Guardrails for every phase
 
@@ -81,8 +126,8 @@ is listed separately because every later phase depends on it.
   (keep the `FunKey-` prefix), README header. Trim Starling-specific CI that
   K does not use (the GLM/Z.ai review workflow, PR-babysitting rules in
   `CLAUDE.md`).
-- 0.4 Dev loop: enable adb on the device (`touch /mnt/adb`), attach it to WSL2
-  with usbipd-win, confirm `adb shell`, `adb push`, `rw`/`ro`. Document the
+- 0.4 Dev loop: enable adb on the device (`touch /mnt/adb`), reach it from
+  WSL2 with Windows `adb.exe` (usbipd-win does not work, see D6), confirm `adb shell`, `adb push`, `rw`/`ro`. Document the
   loop in `docs/starfling/DEVLOOP.md`.
 - 0.5 EXIT RECOVERY baseline: on stock Starling 3.1.3, EXIT RECOVERY once
   stayed in Recovery and needed a hard reset, then worked on the next try
