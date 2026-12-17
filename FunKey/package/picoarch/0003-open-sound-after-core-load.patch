@@ -4,7 +4,10 @@ plat_init opened sound before the core and content loaded, so its wait
 for the amp warm-up (patch 0002) held a resumed game's start, and
 plat_reinit reopened sound at the core's sample rate anyway. On
 FunKey, plat_init no longer opens it; plat_reinit opens it when it is
-not open yet.
+not open yet and the core has reported its sample rate. plat_reinit
+also runs from load_config, which the core's SET_CORE_OPTIONS call
+reaches during core_open, before any rate is known: opening there
+waited for the warm-up again, before the content loaded.
 
 --- a/plat_sdl.c
 +++ b/plat_sdl.c
@@ -49,7 +52,7 @@ not open yet.
  int plat_reinit(void)
  {
 -	if (sample_rate && sample_rate != audio.in_sample_rate) {
-+	if (!sound_open || (sample_rate && sample_rate != audio.in_sample_rate)) {
++	if (sample_rate && (!sound_open || sample_rate != audio.in_sample_rate)) {
  		plat_sound_finish();
  
  		if (plat_sound_init()) {
