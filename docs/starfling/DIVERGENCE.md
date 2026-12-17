@@ -9,6 +9,7 @@ change; link the PR.
 |---|---|---|---|
 | Branding | Name, version scheme (`StarFling-X.Y.Z`, restarting at 0.1.0), repo URLs. The `FunKey-` artifact prefix is kept | New fork identity; the prefix is globbed by installed firmware (D7) | Phase 0 |
 | CI | Z.ai/GLM review workflow removed (archived in `docs/archive/starling/`) | Not used by StarFling | Phase 0 |
+| CI | `build.yml` pre-fetches the kernel tag over git (with retries) into `download/linux/` before building | codeload.github.com, which serves the defconfigs' archive URL, answered 429 to hosted runners and failed builds before they compiled anything | Phase 1 (CI) |
 | Boot timing | `etc/init.d/rcS` replaces Buildroot's copy (same loop plus one boot mark per script); boot marks in `.profile`, `frontend` and `instant_play`; new `/usr/local/lib/bootmark`, `bootmark`, `starfling-boot-collect`. All inert unless `/mnt/starfling-boot/` exists | Phase 1 boot-time measurement (task 1.1) | Phase 1.1 |
 | Boot timing | RetroFE patch `0020-starfling-boot-marks.patch` | Same; RetroFE startup steps on the kernel clock | Phase 1.1 |
 | Boot timing | BusyBox `CONFIG_BOOTCHARTD` and `CONFIG_FEATURE_SEAMLESS_GZ` on | Optional bootchart; its `tar -z` needs seamless gzip | Phase 1.1 |
