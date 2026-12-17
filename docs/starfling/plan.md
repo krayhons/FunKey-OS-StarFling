@@ -70,8 +70,10 @@ phone-video round is open.
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Next steps (from handoff 1.7):** amp warm-up (`msleep(700)` in
-  `sun8i-codec-analog.c`, now the game-path floor); kernel pwm_backlight
+- **Open:** #37 (amp warm-up at codec probe: menu 1.964 -> 1.793 s on
+  the same userspace; needs K's sound check).
+- **Next steps (from handoff 1.7):** #37 sound check; picoarch
+  `core_open` (~240 ms of SD reads, the GB floor); kernel pwm_backlight
   76 ms (needs an `initcall_debug` boot) and UART console 21 ms;
   exec -> main SD reads; phone-video round; 1.5a USB-C audio; 1.6
   U-Boot; 1.8 regression pass.
