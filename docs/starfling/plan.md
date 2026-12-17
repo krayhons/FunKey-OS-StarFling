@@ -42,7 +42,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
 | D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
 
-## Status (updated 2026-12-15, after #34)
+## Status (updated 2026-12-17, after #30, #33, #36)
 
 Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
 reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
@@ -52,34 +52,29 @@ on Instant Play resume.
 |---|---:|---:|---|
 | Baseline (1.2) | 3.943 s | 2.273 s | `BASELINE.md`, handoff 1.2 |
 | `master` through #22 | 2.170 s | 1.180 s | handoff 1.6 |
-| `master` today (through #34) | ~1.86 s | 1.032 s | handoff 1.6; measured with #30 also installed |
+| `master` through #34, old card | ~1.86 s | 1.032 s | handoff 1.6 |
+| `master` `5e00cf0`, re-flashed card | 1.976 s | not measured | handoff 1.7 |
 
-Both D2 targets (≤ 3.0 s) are met on the kernel clock. Pre-kernel time
-(U-Boot, power-on) is still unmeasured: the phone-video round is open.
+The re-flashed card is the reference from now on (the old card was
+partly corrupt and laid out differently). With #33, a resumed game's
+content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
+700 ms amp warm-up. Both D2 targets (<= 3.0 s) are met on the kernel
+clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
+phone-video round is open.
 
-- **Merged:** #3, #4, #6–#29, #31, #32, #34 (instrumentation, baseline,
-  userspace init, RetroFE patches 0020–0027 and 0029–0030, SDL lazy
-  keymaps, deadline I/O scheduler, `share` directory listing, kernel
-  #19/#20, handoffs through 1.6). #34 merged the hand-checked #24–#26,
-  #28, #29, #31 and #32 together (K's checks 2026-12-14, CI green).
-- **Open:** #30 (lazy CJK font; needs K's check that Japanese/Chinese
-  titles still draw) and #33 (picoarch audio after core load; held until
-  the Nano has a good SD card).
-- **Device:** ROM files on the Nano's SD card were corrupt (2026-12-14):
-  117 of 226 GBA zips failed their CRC, while the FAT itself was
-  consistent; the Nano logged repeated mmc read timeouts and remounted
-  the share read-only. This explains the GBA load failures K saw; the
-  boot changes do not write ROM files. The emptied card then passed a
-  full H2testw write/verify (2026-12-15), so it is neither fake-capacity
-  nor plainly failing: the cause is open (suspects: writes over MOUNT
-  USB, or the Nano's SD interface, see the read timeouts). The card
-  backup was repaired from RomM and an older copy (2026-12-15).
-- **Next steps (from handoff 1.6):** find why picoarch's `core_open`
-  ends at ~1.49 s (marks inside `core_open`; check the gpSP `rw` remount);
-  kernel: pwm_backlight 76 ms (needs an `initcall_debug` boot), UART
-  console 21 ms (trimming unused config options only saved 70 KB of
-  zImage, ~3 ms of SD reads, and was dropped 2026-12-14); phone-video
-  round; 1.5a USB-C audio; 1.6 U-Boot; 1.8 regression pass.
+- **Merged:** #3, #4, #6-#36 (instrumentation, baseline,
+  userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
+  I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
+  audio after core load, CI kernel pre-fetch, handoffs through 1.7).
+- **Device:** the old card was corrupt and a backup carried it forward
+  (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
+  re-flashed with master and the backup copied back; a later FAT error
+  was repaired with `fsck.fat`. Details in handoff 1.7.
+- **Next steps (from handoff 1.7):** amp warm-up (`msleep(700)` in
+  `sun8i-codec-analog.c`, now the game-path floor); kernel pwm_backlight
+  76 ms (needs an `initcall_debug` boot) and UART console 21 ms;
+  exec -> main SD reads; phone-video round; 1.5a USB-C audio; 1.6
+  U-Boot; 1.8 regression pass.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 
