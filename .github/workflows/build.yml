@@ -89,6 +89,37 @@ jobs:
         sudo sed -i 's/# \(en_US.UTF-8\)/\1/' /etc/locale.gen
         sudo locale-gen --purge --lang en_US.UTF-8
 
+    # Both defconfigs fetch the kernel as a GitHub archive tarball, which
+    # codeload.github.com serves; from hosted runners it often answers
+    # 429 Too Many Requests, and sources.buildroot.net has no copy, so the
+    # build failed before compiling anything. Fetching the same tag over git
+    # (a different GitHub service) and packing it under the name buildroot
+    # expects makes buildroot skip its own download. Custom kernel tarballs
+    # carry no hash, and buildroot strips the top-level directory, so the
+    # repacked archive is used as is. If every attempt fails the step does
+    # not fail: buildroot then tries the original URL as before.
+    - name: Pre-fetch kernel source
+      run: |
+        tag=v1.0-rg-nano
+        out=download/linux/$tag.tar.gz
+        mkdir -p download/linux
+        for attempt in 1 2 3 4 5; do
+          rm -rf /tmp/linux-src
+          if git init -q /tmp/linux-src &&
+             git -C /tmp/linux-src fetch -q --depth 1 \
+               https://github.com/DrUm78/linux "refs/tags/$tag:refs/tags/$tag" &&
+             git -C /tmp/linux-src archive --format=tar.gz \
+               --prefix="linux-${tag#v}/" -o "$GITHUB_WORKSPACE/$out" "$tag"; then
+            ls -l "$out"
+            rm -rf /tmp/linux-src
+            exit 0
+          fi
+          rm -f "$out"
+          echo "attempt $attempt failed; retrying in $((attempt * 30)) s"
+          sleep $((attempt * 30))
+        done
+        echo "::warning::kernel pre-fetch failed; buildroot will try the archive URL"
+
     - name: Build SDK
       run: make sdk
 
