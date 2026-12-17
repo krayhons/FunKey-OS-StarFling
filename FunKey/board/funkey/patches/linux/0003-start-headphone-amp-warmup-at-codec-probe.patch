@@ -1,0 +1,132 @@
+From: krayhons
+Subject: [PATCH] sun4i-codec: start the headphone amp warm-up at probe
+
+The V3s codec's headphone amp power-up event sleeps 700 ms
+(sun8i_headphone_amp_event). StarFling started it from userspace
+(starfling-audio-init) as early as init allows, so it ended at ~1.50 s
+and the mixer restore that follows it overlapped RetroFE's font loading
+and gpSP's ROM load.
+
+With the new DT property starfling,hp-amp-warmup-at-probe, the card
+driver forces the "Headphone Amp" DAPM widget on from a worker right
+after the card registers (~0.34 s), so the amp is up at ~1.12 s without
+holding up boot. The widget stays forced on, as the userspace warm-up
+left it in practice. Opening the PCM device during the warm-up blocks
+on the DAPM lock until the amp is up and then needs no second warm-up.
+
+The external speaker amp (starfling,speaker-amp-gpios, PF6) is driven
+low first so the power-up does not pop through the speaker, then
+released for userspace, which switches it through sysfs.
+---
+--- a/arch/arm/boot/dts/sun8i-v3s-funkey.dts
++++ b/arch/arm/boot/dts/sun8i-v3s-funkey.dts
+@@ -76,6 +76,9 @@
+ 		"Headphone", "HPCOM",
+ 		"MIC1", "Mic",
+ 		"Mic",  "HBIAS";
++	/* StarFling: start the 700 ms headphone amp warm-up at probe */
++	starfling,hp-amp-warmup-at-probe;
++	starfling,speaker-amp-gpios = <&pio 5 6 GPIO_ACTIVE_HIGH>;	//PF6
+ 	status = "okay";
+ };
+ 
+--- a/sound/soc/sunxi/sun4i-codec.c
++++ b/sound/soc/sunxi/sun4i-codec.c
+@@ -32,6 +32,7 @@
+ #include <linux/regmap.h>
+ #include <linux/reset.h>
+ #include <linux/gpio/consumer.h>
++#include <linux/workqueue.h>
+ 
+ #include <sound/core.h>
+ #include <sound/pcm.h>
+@@ -232,6 +233,10 @@
+ 	struct reset_control *rst;
+ 	struct gpio_desc *gpio_pa;
+ 
++	/* StarFling: headphone amp warm-up started at probe, see below */
++	struct snd_soc_card *card;
++	struct work_struct hp_amp_warmup_work;
++
+ 	/* ADC_FIFOC register is at different offset on different SoCs */
+ 	struct regmap_field *reg_adc_fifoc;
+ 
+@@ -1524,6 +1529,53 @@
+ };
+ MODULE_DEVICE_TABLE(of, sun4i_codec_of_match);
+ 
++/*
++ * StarFling: power up the headphone amp at probe instead of at the first
++ * stream. Its power-up event (sun8i_headphone_amp_event) sleeps 700 ms;
++ * started from userspace it ended ~1.45 s into boot and every sound and
++ * a resumed game waited for it. Here it is queued at probe (~0.34 s) on
++ * a worker, so boot does not wait; the amp is up at ~1.12 s. The amp
++ * is forced on and stays on, which is what the userspace warm-up
++ * achieved too (RetroFE and picoarch keep a stream open). Opening the
++ * PCM device meanwhile blocks on the DAPM lock until the amp is up,
++ * then plays without a second warm-up.
++ */
++static void sun4i_codec_hp_amp_warmup(struct work_struct *work)
++{
++	struct sun4i_codec *scodec = container_of(work, struct sun4i_codec,
++						  hp_amp_warmup_work);
++	struct snd_soc_dapm_context *dapm = &scodec->card->dapm;
++	int ret;
++
++	ret = snd_soc_dapm_force_enable_pin(dapm, "Headphone Amp");
++	if (ret) {
++		dev_warn(scodec->dev, "no headphone amp to warm up: %d\n", ret);
++		return;
++	}
++
++	snd_soc_dapm_sync(dapm);
++	dev_info(scodec->dev, "headphone amp up\n");
++}
++
++/*
++ * The external speaker amp's enable line (starfling,speaker-amp-gpios) is
++ * driven low before the headphone amp powers up, or the power-up pops
++ * through the speaker. The line is released right away: userspace
++ * switches the speaker amp through sysfs when sound plays.
++ */
++static void sun4i_codec_speaker_amp_off(struct device *dev)
++{
++	struct gpio_desc *amp;
++
++	amp = gpiod_get_optional(dev, "starfling,speaker-amp", GPIOD_OUT_LOW);
++	if (IS_ERR(amp)) {
++		dev_warn(dev, "speaker amp line: %ld\n", PTR_ERR(amp));
++		return;
++	}
++
++	gpiod_put(amp);
++}
++
+ static int sun4i_codec_probe(struct platform_device *pdev)
+ {
+ 	struct snd_soc_card *card;
+@@ -1663,6 +1715,15 @@
+ 		goto err_unregister_codec;
+ 	}
+ 
++	if (of_property_read_bool(pdev->dev.of_node,
++				  "starfling,hp-amp-warmup-at-probe")) {
++		sun4i_codec_speaker_amp_off(&pdev->dev);
++		scodec->card = card;
++		INIT_WORK(&scodec->hp_amp_warmup_work,
++			  sun4i_codec_hp_amp_warmup);
++		queue_work(system_long_wq, &scodec->hp_amp_warmup_work);
++	}
++
+ 	return 0;
+ 
+ err_unregister_codec:
+@@ -1680,6 +1741,8 @@
+ 	struct snd_soc_card *card = platform_get_drvdata(pdev);
+ 	struct sun4i_codec *scodec = snd_soc_card_get_drvdata(card);
+ 
++	if (scodec->card)
++		cancel_work_sync(&scodec->hp_amp_warmup_work);
+ 	snd_soc_unregister_card(card);
+ 	snd_soc_unregister_codec(&pdev->dev);
+ 	if (scodec->rst)
