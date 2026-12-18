@@ -42,7 +42,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
 | D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
 
-## Status (updated 2026-12-17, after #30, #33, #36)
+## Status (updated 2026-12-18, after #39)
 
 Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
 reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
@@ -62,7 +62,7 @@ content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
 phone-video round is open.
 
-- **Merged:** #3, #4, #6-#36 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#36, #39 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, handoffs through 1.7).
@@ -70,9 +70,10 @@ phone-video round is open.
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Open:** #37 (amp warm-up at codec probe: menu 1.964 -> 1.793 s on
-  the same userspace; needs K's sound check).
-- **Next steps (from handoff 1.7):** #37 sound check; picoarch
+- **Open:** #40 (headphone crackle; K approved, waiting for CI) and #37
+  (amp warm-up at codec probe: menu 1.957 -> 1.791 s with #39 and #40 on
+  both sides; K's sound check passed, waiting for CI and K's merge OK).
+- **Next steps (from handoff 1.7):** merge #40, then #37; picoarch
   `core_open` (~240 ms of SD reads, the GB floor); kernel pwm_backlight
   76 ms (needs an `initcall_debug` boot) and UART console 21 ms;
   exec -> main SD reads; phone-video round; 1.5a USB-C audio; 1.6
