@@ -3,7 +3,9 @@
 CARD1_DIR="/proc/asound/card1"
 #CARD1_NAME="/proc/asound/card1/id"
 DEFAULT_CARD1_FILE="/mnt/FunKey/.asoundrc"
-SLEEP_SECS=1
+# SDL checks for a USB card once a second and opens it ~0.5 s after it finds
+# one. Polling faster than that sets the level before the sound starts.
+SLEEP_SECS=0.4
 usb_audio_out=0
 while true; do
 	if [ ! -d ${CARD1_DIR} ]; then
@@ -12,11 +14,16 @@ while true; do
 		fi
 		if [ ${usb_audio_out} -eq 1 ]; then
 			usb_audio_out=0
-			/usr/local/sbin/volume set $(/usr/local/sbin/volume get)
+			# Amp off until the speaker stream runs, or its start pops
+			/usr/local/sbin/audio_amp off
+			VOLUME_KEEP_AMP=1 /usr/local/sbin/volume set $(/usr/local/sbin/volume get)
+			/usr/local/sbin/starfling-amp-on-when-playing &
 		fi
 	else
 #		if [ "$(cat ${CARD1_NAME})" == "KMHIFI384KHZ" ]; then
 		if [ ! -f ${DEFAULT_CARD1_FILE} ]; then
+/usr/local/sbin/volume usbaudioinit
+/usr/local/sbin/audio_amp off
 cat > ${DEFAULT_CARD1_FILE} <<EOF
 pcm.!default {
 
@@ -43,8 +50,12 @@ defaults.ctl.card 1
 defaults.pcm.card 1
 defaults.timer.card 1
 EOF
-/etc/init.d/S50alsa-utils restart
-/usr/local/sbin/volume usbaudioinit
+# Only for a card without the controls usbaudioinit sets: S50alsa-utils has
+# no saved state for USB cards and spends 3-5 s of CPU on defaults, which
+# halved a running game's speed and left gaps in its sound.
+if ! amixer -c 1 scontrols | grep -q -E "'(PCM|Headphone|Headset)'"; then
+	nice -n 19 /etc/init.d/S50alsa-utils start 1
+fi
 usb_audio_out=1
 		fi	
 #		fi

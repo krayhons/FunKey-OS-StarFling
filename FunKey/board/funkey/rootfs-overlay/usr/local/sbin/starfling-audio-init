@@ -48,14 +48,18 @@ if ! tinyplay /usr/share/starfling/silence-10ms.wav -D 0 -d 0 >/dev/null 2>&1; t
 fi
 # The levels go in before the ready flag: a resumed game opens its sound as
 # soon as it sees the flag, and would start at the shipped level instead of
-# the saved one, too loud in headphones. alsactl is called directly, since
-# the S50alsa-utils wrapper around it is slow; the wrapper, with its
-# fallback levels, runs only if that fails.
-if ! alsactl -E HOME=/run/alsa restore >/dev/null 2>&1; then
-    /etc/init.d/S50alsa-utils start >/dev/null 2>&1 \
+# the saved one. alsactl is called directly, since the S50alsa-utils wrapper
+# around it is slow; the wrapper, with its fallback levels, runs only if
+# that fails. Card 0 only: USB cards have no saved state, so the restore
+# would fail with headphones in and the wrapper spend seconds of CPU on
+# defaults for them while a resumed game runs.
+if ! alsactl -E HOME=/run/alsa restore 0 >/dev/null 2>&1; then
+    /etc/init.d/S50alsa-utils start 0 >/dev/null 2>&1 \
         || echo "<4>starfling-audio-init: mixer restore failed" > /dev/kmsg
 fi
 VOLUME_KEEP_AMP=1 volume set $(volume get) >/dev/null 2>&1 \
     || echo "<4>starfling-audio-init: volume restore failed" > /dev/kmsg
+# USB headphones present at power-on: set their level too
+[ -d /proc/asound/card1 ] && volume usbaudioinit >/dev/null 2>&1
 : > "${AUDIO_READY_FLAG}"
 bootmark "audio restore done"
