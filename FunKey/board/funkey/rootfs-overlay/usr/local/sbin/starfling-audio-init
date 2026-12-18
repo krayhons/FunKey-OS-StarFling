@@ -40,9 +40,13 @@ if ! tinyplay /usr/share/starfling/silence-10ms.wav -D 0 -d 0 >/dev/null 2>&1; t
     # Not fatal: the first app to play sound then pays the 700 ms itself
     echo "<4>starfling-audio-init: amp warm-up failed" > /dev/kmsg
 fi
+# USB headphones present at power-on: set their level before anything plays
+[ -d /proc/asound/card1 ] && volume usbaudioinit >/dev/null 2>&1
 : > "${AUDIO_READY_FLAG}"
 
-/etc/init.d/S50alsa-utils start >/dev/null 2>&1 \
+# Card 0 only: USB cards have no saved state, and S50alsa-utils spends
+# seconds of CPU on defaults for them while a resumed game runs
+/etc/init.d/S50alsa-utils start 0 >/dev/null 2>&1 \
     || echo "<4>starfling-audio-init: mixer restore failed" > /dev/kmsg
 VOLUME_KEEP_AMP=1 volume set $(volume get) >/dev/null 2>&1 \
     || echo "<4>starfling-audio-init: volume restore failed" > /dev/kmsg
