@@ -2,19 +2,25 @@
 
 # Audio setup off the boot's critical path (StarFling Phase 1.3), started
 # in the background from inittab right after /proc is mounted.
-#  1. Power up the codec's output amp with 10 ms of silence (speaker amp
-#     held off meanwhile). The codec driver
-#     sleeps 700 ms here, holding the card's DAPM lock, and tinyplay holds
-#     the PCM device meanwhile: anything opening it now gets EBUSY. Hence
-#     the ready flag, which the frontend and Instant Play wait for.
-#  2. Restore the shipped mixer state (S50alsa-utils start), then the saved
-#     volume (what /root/.profile did), in that order: the restore would
-#     reset the volume. Neither opens the PCM device, and a restore after
-#     the amp is up does not power it down again (measured). By the time
-#     tinyplay returns, mount -a has mounted /run and /tmp for both.
+#  1. Wait for the codec's output amp with 10 ms of silence (speaker amp
+#     held off meanwhile). The amp's power-up sleeps 700 ms, holding the
+#     card's DAPM lock. The kernel starts it when the codec probes
+#     (patches/linux/0003), so tinyplay only waits for it to finish, until
+#     ~1.12 s; without that patch tinyplay starts the power-up itself. Either
+#     way tinyplay holds the PCM device meanwhile: anything opening it now
+#     gets EBUSY. Hence the ready flag, which the frontend and Instant Play
+#     wait for.
+#  2. Restore the shipped mixer state (alsactl), then the saved volume (what
+#     /root/.profile did), in that order: the restore would reset the
+#     volume. Neither opens the PCM device, and a restore after the amp is
+#     up does not power it down again (measured). By the time tinyplay
+#     returns, mount -a has mounted /run and /tmp for both.
+#  3. Set the ready flag, at ~1.35-1.40 s.
 
 # init starts this with BusyBox's default PATH, without /usr/local/sbin
 export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin
+
+source /usr/local/lib/bootmark
 
 AUDIO_READY_FLAG=/run/starfling-audio-ready
 
@@ -40,13 +46,20 @@ if ! tinyplay /usr/share/starfling/silence-10ms.wav -D 0 -d 0 >/dev/null 2>&1; t
     # Not fatal: the first app to play sound then pays the 700 ms itself
     echo "<4>starfling-audio-init: amp warm-up failed" > /dev/kmsg
 fi
-# USB headphones present at power-on: set their level before anything plays
-[ -d /proc/asound/card1 ] && volume usbaudioinit >/dev/null 2>&1
-: > "${AUDIO_READY_FLAG}"
-
-# Card 0 only: USB cards have no saved state, and S50alsa-utils spends
-# seconds of CPU on defaults for them while a resumed game runs
-/etc/init.d/S50alsa-utils start 0 >/dev/null 2>&1 \
-    || echo "<4>starfling-audio-init: mixer restore failed" > /dev/kmsg
+# The levels go in before the ready flag: a resumed game opens its sound as
+# soon as it sees the flag, and would start at the shipped level instead of
+# the saved one. alsactl is called directly, since the S50alsa-utils wrapper
+# around it is slow; the wrapper, with its fallback levels, runs only if
+# that fails. Card 0 only: USB cards have no saved state, so the restore
+# would fail with headphones in and the wrapper spend seconds of CPU on
+# defaults for them while a resumed game runs.
+if ! alsactl -E HOME=/run/alsa restore 0 >/dev/null 2>&1; then
+    /etc/init.d/S50alsa-utils start 0 >/dev/null 2>&1 \
+        || echo "<4>starfling-audio-init: mixer restore failed" > /dev/kmsg
+fi
 VOLUME_KEEP_AMP=1 volume set $(volume get) >/dev/null 2>&1 \
     || echo "<4>starfling-audio-init: volume restore failed" > /dev/kmsg
+# USB headphones present at power-on: set their level too
+[ -d /proc/asound/card1 ] && volume usbaudioinit >/dev/null 2>&1
+: > "${AUDIO_READY_FLAG}"
+bootmark "audio restore done"
