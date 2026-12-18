@@ -54,6 +54,7 @@ on Instant Play resume.
 | `master` through #22 | 2.170 s | 1.180 s | handoff 1.6 |
 | `master` through #34, old card | ~1.86 s | 1.032 s | handoff 1.6 |
 | `master` `5e00cf0`, re-flashed card | 1.976 s | not measured | handoff 1.7 |
+| #37 with #39 and #40 (n=6), same card | 1.791 s | not measured | handoff 1.7 |
 
 The re-flashed card is the reference from now on (the old card was
 partly corrupt and laid out differently). With #33, a resumed game's
@@ -62,22 +63,22 @@ content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
 phone-video round is open.
 
-- **Merged:** #3, #4, #6-#36, #39 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#37, #39-#43 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
-  audio after core load, CI kernel pre-fetch, handoffs through 1.7).
+  audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
+  USB headphone crackle fix, menu language option, GameBoy default theme).
 - **Device:** the old card was corrupt and a backup carried it forward
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Open:** #40 (headphone crackle; K approved, waiting for CI) and #37
-  (amp warm-up at codec probe: menu 1.957 -> 1.791 s with #39 and #40 on
-  both sides; K's sound check passed, waiting for CI and K's merge OK).
-- **Next steps (from handoff 1.7):** merge #40, then #37; picoarch
-  `core_open` (~240 ms of SD reads, the GB floor); kernel pwm_backlight
-  76 ms (needs an `initcall_debug` boot) and UART console 21 ms;
-  exec -> main SD reads; phone-video round; 1.5a USB-C audio; 1.6
-  U-Boot; 1.8 regression pass.
+- **Open:** nothing but notes. `e079de8` has not yet been installed as a
+  full image; its parts were tested as single files.
+- **Next steps (from handoff 1.7):** flash the `e079de8` image and run the
+  1.8 checklist; picoarch `core_open` (~240 ms of SD reads, the GB floor);
+  kernel pwm_backlight 76 ms (needs an `initcall_debug` boot) and UART
+  console 21 ms; exec -> main SD reads; phone-video round; rest of 1.5a;
+  1.6 U-Boot.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 
