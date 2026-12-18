@@ -1,0 +1,74 @@
+gmenu2x: leave out the Chinese when the menu is set to English only
+
+The choice is the presence of /mnt/FunKey/menu_english_only, set by the
+LANGUAGE page of RetroFE quick menu. Read once when gmenu2x starts.
+
+diff --git a/src/funkeymenu.cpp b/src/funkeymenu.cpp
+index bbd9b98..1636062 100644
+--- a/src/funkeymenu.cpp
++++ b/src/funkeymenu.cpp
+@@ -1,5 +1,6 @@
+ #include "funkeymenu.h"
+ #include <iostream>
++#include <unistd.h>
+ 
+ /// -------------- DEFINES --------------
+ #define MIN(a,b) (((a)<(b))?(a):(b))
+@@ -46,6 +47,12 @@
+  * code points. */
+ #define MENU_FONT_NAME_CJK          "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+ 
++/* The menu language choice, shared by the three copies of this menu: with this
++ * file on the card the Chinese is left out, without it lines are bilingual.
++ * RetroFE's LANGUAGE page creates and removes it; it can also be done by hand
++ * over USB. The path must be the same in all three copies. */
++#define MENU_ENGLISH_ONLY_FILE      "/mnt/FunKey/menu_english_only"
++
+ /* A line has to fit the white zone background, not the screen. The background
+  * PNG is MENU_BG_SQURE_WIDTH across while the text is centred over the full
+  * MENU_ZONE_WIDTH, so anything wider than the box spills past both of its
+@@ -97,6 +104,9 @@ TTF_Font *FunkeyMenu::menu_small_info_font = NULL;
+ static TTF_Font *menu_tier_latin_font[MENU_NB_FONT_TIERS] = {NULL};
+ static TTF_Font *menu_tier_cjk_font[MENU_NB_FONT_TIERS] = {NULL};
+ 
++/* Whether lines get their Chinese half. Read from MENU_ENGLISH_ONLY_FILE. */
++static bool menu_show_cjk = true;
++
+ /* Non-owning aliases of the two faces the menu opened before any of this. The
+  * render helpers below are file-static free functions, so where these fonts are
+  * class members they are out of reach unqualified; init() copies them here. */
+@@ -255,12 +265,12 @@ static SDL_Surface *render_fitted(int first_tier, TTF_Font *nominal_font,
+ 
+ static SDL_Surface *render_menu_title(const char *latin, const char *cjk, SDL_Color color)
+ {
+-	return render_fitted(MENU_TIER_TITLE, menu_nominal_title_font, latin, cjk, color);
++	return render_fitted(MENU_TIER_TITLE, menu_nominal_title_font, latin, menu_show_cjk?cjk:NULL, color);
+ }
+ 
+ static SDL_Surface *render_menu_info(const char *latin, const char *cjk, SDL_Color color)
+ {
+-	return render_fitted(MENU_TIER_INFO, menu_nominal_info_font, latin, cjk, color);
++	return render_fitted(MENU_TIER_INFO, menu_nominal_info_font, latin, menu_show_cjk?cjk:NULL, color);
+ }
+ 
+ /* Keyed on the English rather than on the enum, so that reordering or
+@@ -293,14 +303,17 @@ void FunkeyMenu::init(GMenu2X &gmenu2x)
+ 	if(!menu_small_info_font){
+ 		MENU_ERROR_PRINTF("ERROR in init_menu_SDL: Could not open menu font %s, %s\n", MENU_FONT_NAME_SMALL_INFO, SDL_GetError());
+ 	}
++	menu_show_cjk = access(MENU_ENGLISH_ONLY_FILE, F_OK) != 0;
++
+ 	/* Warned about but not required: without these the menu is English only,
+ 	 * which is worse than the alternative and much better than no menu. */
+ 	{
+ 		int tier;
+ 		for(tier = 0; tier < MENU_NB_FONT_TIERS; tier++){
+ 			menu_tier_latin_font[tier] = TTF_OpenFont(MENU_FONT_NAME_TITLE, menu_font_tiers[tier][0]);
+-			menu_tier_cjk_font[tier] = TTF_OpenFont(MENU_FONT_NAME_CJK, menu_font_tiers[tier][1]);
+-			if(!menu_tier_latin_font[tier] || !menu_tier_cjk_font[tier]){
++			menu_tier_cjk_font[tier] = menu_show_cjk?
++					TTF_OpenFont(MENU_FONT_NAME_CJK, menu_font_tiers[tier][1]):NULL;
++			if(!menu_tier_latin_font[tier] || (menu_show_cjk && !menu_tier_cjk_font[tier])){
+ 				MENU_ERROR_PRINTF("WARNING in init_menu_SDL: could not open tier %d (%d/%d), %s\n",
+ 						tier, menu_font_tiers[tier][0], menu_font_tiers[tier][1], TTF_GetError());
+ 			}

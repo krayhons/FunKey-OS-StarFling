@@ -135,7 +135,7 @@ small round button; **FN + X** means hold FN and tap X.
 | **L** / **R** | Jump to the previous / next letter of the alphabet |
 | **FN + L** / **FN + R** | Previous / next playlist |
 | **FN** (alone) | Launch a random game from the list you are looking at — inside Favorites this means a random favorite |
-| **MENU** | Quick menu: volume, brightness, USB sharing, theme, launcher, power down |
+| **MENU** | Quick menu: volume, brightness, USB sharing, theme, language (Chinese text on or off), launcher, power down |
 | **FN + A** / **FN + Y** | Volume up / down |
 | **FN + X** / **FN + B** | Brightness up / down |
 | **FN + L + R** | System statistics overlay |
