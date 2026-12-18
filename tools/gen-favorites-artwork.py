@@ -231,11 +231,11 @@ def tile(size, fontpath, label_color, with_label=True):
 
 
 # filename -> (kind, size). kind: tile | wide | background | wordmark
+# GameBoy is absent: gen-gameboy-artwork.py draws its pixel-art version.
 THEMES = {
     "Artbook-sml":    {"font": "Gilroy-Bold.ttf",     "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
     "Daijismol":      {"font": "Gilroy-Bold.ttf",     "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
     "DarkUI":         {"font": "Gilroy-Bold.ttf",     "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
-    "GameBoy":        {"font": "Gilroy-Bold.ttf",     "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
     "PixxelPlus":     {"font": "markpro-bold.ttf",     "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
     "RetroRoomCovers": {"font": "Gilroy-Bold.ttf",    "files": {"device_W240.png": ("tile", (240, 240)), "bg.png": ("background", (240, 240))}},
     "Classic":        {"font": "Roboto-Bold.ttf",     "files": {"device.png": ("tile", (256, 256)), "fallback.png": ("tile", (256, 256)), "logo.png": ("wordmark", (103, 20)), "system.png": ("wordmark", (108, 20))}},
