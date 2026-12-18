@@ -28,6 +28,11 @@ fi
 # S02sysctl, S03rclocal and S04modules find nothing to do on StarFling (no
 # sysctl config, an empty rc.local, no module list); they stay for anyone
 # who adds some, and rc.local traditionally runs last anyway.
+# They start at nice 19: at normal priority they stalled a resumed game's
+# frames ~2 s in, and its sound buffer, still filling, could run dry.
+# low_bat_check and system_stats stay running, so LATE_RENICE_S later they
+# return to normal priority: the low battery shutdown must not wait behind
+# a busy emulator.
 LATE_SERVICES=" S02sysctl S03rclocal S04modules S12low-bat-check S13system-stats S20urandom S40network S41dhcpcd S42dropbear "
 # Needed soon but not before the login shell: started in the background as
 # soon as the others are done. S49audio's first pass removes a stale USB
@@ -37,6 +42,7 @@ PARALLEL_SERVICES=" S49audio S52audioinit "
 # setup needs; rcK still runs their stop action (alsactl store)
 STARTED_ELSEWHERE=" S50alsa-utils "
 LATE_DELAY_S=3
+LATE_RENICE_S=10
 late=""
 parallel=""
 
@@ -99,9 +105,9 @@ fi
 if [ -n "$late" ]; then
     (
 	sleep $LATE_DELAY_S
-	for i in $late; do
-	    $i start
-	done
+	nice -n 19 sh -c 'for i; do $i start; done' late $late
+	sleep $LATE_RENICE_S
+	renice -n 0 -p $(cat /var/run/low_bat_check.pid /var/run/system_stats.pid)
     ) >/dev/null 2>&1 &
 fi
 
