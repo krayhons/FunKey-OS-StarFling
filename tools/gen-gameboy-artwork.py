@@ -8,7 +8,6 @@ icon on the same 2 px grid and in the same two greens, and the name in the
 theme's own font.
 """
 
-import math
 import os
 import shutil
 import sys
@@ -33,42 +32,46 @@ BACKGROUND_SOURCE = "Game Boy"
 WORDMARK_FONT = "gbb__.ttf"
 
 
-def outlined(size, inside):
-    """Pixel icon of a shape: FILL inside, INK on its 2-pixel-wide edge."""
+EDGE_SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
+EDGE_SIDES_AND_CORNERS = EDGE_SIDES + ((1, 1), (1, -1), (-1, 1), (-1, -1))
+
+
+def outlined(size, inside, neighbours):
+    """Pixel icon of a shape: INK where a neighbour is outside, else FILL."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     for y in range(size):
         for x in range(size):
             if not inside(x, y):
                 continue
-            near = [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)]
-            edge = any(not inside(nx, ny) for nx, ny in near)
+            edge = any(not inside(x + dx, y + dy) for dx, dy in neighbours)
             img.putpixel((x, y), INK if edge else FILL)
     return img
 
 
 def star_icon():
-    size = 34
-    cx, cy, outer, inner = (size - 1) / 2, 18.0, 17.6, 8.2
-    points = []
-    for i in range(10):
-        r = outer if i % 2 == 0 else inner
-        a = -math.pi / 2 + i * math.pi / 5
-        points.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    # Drawn by hand: a star traced from its geometry gets ragged edges on a
+    # grid this coarse. One (half width, half notch) pair per row, so the two
+    # sides mirror each other; the notch is the gap between the legs.
+    rows = (
+        (1, 0), (1, 0), (2, 0), (2, 0), (3, 0), (3, 0), (4, 0), (4, 0), (5, 0),
+        (14, 0), (15, 0), (14, 0), (13, 0), (11, 0), (10, 0), (9, 0),
+        (8, 0), (8, 0), (8, 0), (9, 0), (9, 0), (9, 0),
+        (10, 0), (10, 2), (10, 4), (11, 6), (11, 8), (10, 9),
+    )
+    size = 33
+    center = size // 2
 
     def inside(x, y):
-        hit = False
-        for (x1, y1), (x2, y2) in zip(points, points[1:] + points[:1]):
-            if (y1 > y) != (y2 > y) and x < (x2 - x1) * (y - y1) / (y2 - y1) + x1:
-                hit = not hit
-        return hit
+        return 0 <= y < len(rows) and rows[y][1] <= abs(x - center) <= rows[y][0]
 
-    return outlined(size, inside)
+    return outlined(size, inside, EDGE_SIDES)
 
 
 def clock_icon():
     size = 32
     c, r = (size - 1) / 2, 15.6
-    img = outlined(size, lambda x, y: (x - c) ** 2 + (y - c) ** 2 <= r * r)
+    img = outlined(size, lambda x, y: (x - c) ** 2 + (y - c) ** 2 <= r * r,
+                   EDGE_SIDES_AND_CORNERS)
     d = ImageDraw.Draw(img)
 
     # Hour marks at 12, 3, 6 and 9, then the hands at four o'clock
