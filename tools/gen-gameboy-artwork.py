@@ -32,12 +32,14 @@ BACKGROUND_SOURCE = "Game Boy"
 WORDMARK_FONT = "gbb__.ttf"
 
 
-EDGE_SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
-EDGE_SIDES_AND_CORNERS = EDGE_SIDES + ((1, 1), (1, -1), (-1, 1), (-1, -1))
+# Which neighbours make a pixel part of the outline. With the corners, the
+# outline's diagonal steps join along an edge, which reads as an even rim.
+SIDES = ((1, 0), (-1, 0), (0, 1), (0, -1))
+SIDES_AND_CORNERS = SIDES + ((1, 1), (1, -1), (-1, 1), (-1, -1))
 
 
 def outlined(size, inside, neighbours):
-    """Pixel icon of a shape: INK where a neighbour is outside, else FILL."""
+    """Pixel icon of a shape: FILL with a 1-pixel INK outline."""
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     for y in range(size):
         for x in range(size):
@@ -64,22 +66,29 @@ def star_icon():
     def inside(x, y):
         return 0 <= y < len(rows) and rows[y][1] <= abs(x - center) <= rows[y][0]
 
-    return outlined(size, inside, EDGE_SIDES)
+    return outlined(size, inside, SIDES)
 
 
 def clock_icon():
-    size = 32
-    c, r = (size - 1) / 2, 15.6
-    img = outlined(size, lambda x, y: (x - c) ** 2 + (y - c) ** 2 <= r * r,
-                   EDGE_SIDES_AND_CORNERS)
-    d = ImageDraw.Draw(img)
+    # Plotted by hand for even steps: the half width of each row from the top
+    # edge to the middle. The sequence mirrors across the diagonal, so all
+    # eight arcs of the circle are the same.
+    quarter = (4, 7, 9, 10, 11, 12, 13, 13, 14, 14, 14, 15, 15, 15, 15)
+    radius = len(quarter)
+    size = radius * 2
 
-    # Hour marks at 12, 3, 6 and 9, then the hands at four o'clock
-    for box in ((15, 3, 16, 4), (27, 15, 28, 16), (15, 27, 16, 28), (3, 15, 4, 16)):
-        d.rectangle(box, fill=INK)
-    d.rectangle((15, 7, 16, 16), fill=INK)
-    for i in range(4):
-        d.rectangle((16 + i * 2, 16 + i, 18 + i * 2, 17 + i), fill=INK)
+    def inside(x, y):
+        if not 0 <= y < size:
+            return False
+        half = quarter[min(y, size - 1 - y)]
+        return radius - half <= x < radius + half
+
+    img = outlined(size, inside, SIDES_AND_CORNERS)
+
+    # Hands at three o'clock
+    d = ImageDraw.Draw(img)
+    d.rectangle((14, 6, 15, 15), fill=INK)
+    d.rectangle((14, 14, 21, 15), fill=INK)
     return img
 
 
