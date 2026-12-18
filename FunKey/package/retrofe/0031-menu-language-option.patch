@@ -1,0 +1,347 @@
+RetroFE: add a LANGUAGE page to the quick menu
+
+Switches the quick menu between English with Chinese and English only.
+The choice is the presence of /mnt/FunKey/menu_english_only, which the
+picoarch and gmenu2x copies of the menu read too.
+
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index 18b7d72..7d1ec46 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -1,6 +1,10 @@
+ #include "MenuMode.h"
+ #include "../Utility/Utils.h"
+ #include <iostream>
++#include <cerrno>
++#include <cstring>
++#include <fcntl.h>
++#include <unistd.h>
+ #include "../SDL.h"
+ #include "../Utility/Utils.h"
+ 
+@@ -49,6 +53,13 @@
+  * code points. */
+ #define MENU_FONT_NAME_CJK          "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
+ 
++/* The menu language choice, shared by the three copies of this menu: with this
++ * file on the card the Chinese is left out, without it lines are bilingual.
++ * RetroFE's LANGUAGE page creates and removes it; it can also be done by hand
++ * over USB. The path must be the same in all three copies. */
++#define MENU_ENGLISH_ONLY_DIR       "/mnt/FunKey"
++#define MENU_ENGLISH_ONLY_FILE      MENU_ENGLISH_ONLY_DIR "/menu_english_only"
++
+ /* A line has to fit the white zone background, not the screen. The background
+  * PNG is MENU_BG_SQURE_WIDTH across while the text is centred over the full
+  * MENU_ZONE_WIDTH, so anything wider than the box spills past both of its
+@@ -99,6 +110,9 @@ TTF_Font *MenuMode::menu_small_info_font = NULL;
+ static TTF_Font *menu_tier_latin_font[MENU_NB_FONT_TIERS] = {NULL};
+ static TTF_Font *menu_tier_cjk_font[MENU_NB_FONT_TIERS] = {NULL};
+ 
++/* Whether lines get their Chinese half. Read from MENU_ENGLISH_ONLY_FILE. */
++static bool menu_show_cjk = true;
++
+ /* Non-owning aliases of the two faces the menu opened before any of this. The
+  * render helpers below are file-static free functions, so where these fonts are
+  * class members they are out of reach unqualified; init() copies them here. */
+@@ -259,12 +273,12 @@ static SDL_Surface *render_fitted(int first_tier, TTF_Font *nominal_font,
+ 
+ static SDL_Surface *render_menu_title(const char *latin, const char *cjk, SDL_Color color)
+ {
+-	return render_fitted(MENU_TIER_TITLE, menu_nominal_title_font, latin, cjk, color);
++	return render_fitted(MENU_TIER_TITLE, menu_nominal_title_font, latin, menu_show_cjk?cjk:NULL, color);
+ }
+ 
+ static SDL_Surface *render_menu_info(const char *latin, const char *cjk, SDL_Color color)
+ {
+-	return render_fitted(MENU_TIER_INFO, menu_nominal_info_font, latin, cjk, color);
++	return render_fitted(MENU_TIER_INFO, menu_nominal_info_font, latin, menu_show_cjk?cjk:NULL, color);
+ }
+ 
+ /* Keyed on the English rather than on the enum, so that reordering or
+@@ -281,6 +295,93 @@ static const char *aspect_ratio_cjk(const char *name)
+ 	if(!strcmp(name, "MANUAL ZOOM")) return "手动";
+ 	return NULL;
+ }
++
++/* Warned about but not required: without these the menu is English only, which
++ * is worse than the alternative and much better than no menu. Safe to call
++ * again: a face that is already open is kept. */
++static void open_cjk_fonts()
++{
++	for(int tier = 0; tier < MENU_NB_FONT_TIERS; tier++){
++		if(menu_tier_cjk_font[tier]){
++			continue;
++		}
++		menu_tier_cjk_font[tier] = TTF_OpenFont(MENU_FONT_NAME_CJK, menu_font_tiers[tier][1]);
++		if(!menu_tier_cjk_font[tier]){
++			MENU_ERROR_PRINTF("WARNING in open_cjk_fonts: could not open tier %d (%d), %s\n",
++					tier, menu_font_tiers[tier][1], TTF_GetError());
++		}
++	}
++}
++
++static bool read_menu_show_cjk()
++{
++	return access(MENU_ENGLISH_ONLY_FILE, F_OK) != 0;
++}
++
++/* Returns false, with the old choice still in force, if the card refuses. */
++static bool write_menu_show_cjk(bool show_cjk)
++{
++	if(show_cjk){
++		if(unlink(MENU_ENGLISH_ONLY_FILE) && errno != ENOENT){
++			MENU_ERROR_PRINTF("ERROR removing %s: %s\n", MENU_ENGLISH_ONLY_FILE, strerror(errno));
++			return false;
++		}
++	}
++	else{
++		int fd = open(MENU_ENGLISH_ONLY_FILE, O_WRONLY | O_CREAT, 0644);
++		if(fd < 0){
++			MENU_ERROR_PRINTF("ERROR creating %s: %s\n", MENU_ENGLISH_ONLY_FILE, strerror(errno));
++			return false;
++		}
++		close(fd);
++	}
++
++	/* The file is empty, so what has to reach the card is its directory entry */
++	int dir = open(MENU_ENGLISH_ONLY_DIR, O_RDONLY | O_DIRECTORY);
++	if(dir >= 0){
++		fsync(dir);
++		close(dir);
++	}
++	return true;
++}
++
++/* The current choice, drawn in both scripts whatever the current language is,
++ * so that someone who reads only Chinese can find the way back. */
++static SDL_Surface *render_language_choice(bool show_cjk, SDL_Color color)
++{
++	if(!show_cjk){
++		return render_fitted(MENU_TIER_INFO, menu_nominal_info_font, "< ENGLISH >", NULL, color);
++	}
++	open_cjk_fonts();
++	SDL_Surface *choice = render_fitted(MENU_TIER_INFO, menu_nominal_info_font, "< ENGLISH +", "中文", color);
++
++	/* The fallback face has no '>', so the closing arrow is a third piece */
++	SDL_Surface *arrow = TTF_RenderText_Blended(menu_nominal_info_font, " >", color);
++	if(!choice || !arrow){
++		SDL_FreeSurface(arrow);
++		return choice;
++	}
++	SDL_Surface *line = SDL_CreateRGBSurface(SDL_SWSURFACE, choice->w + arrow->w,
++			MAX(choice->h, arrow->h), 32,
++			choice->format->Rmask, choice->format->Gmask,
++			choice->format->Bmask, choice->format->Amask);
++	if(!line){
++		SDL_FreeSurface(arrow);
++		return choice;
++	}
++
++	/* Copied rather than blended, as in render_bilingual */
++	SDL_FillRect(line, NULL, SDL_MapRGBA(line->format, 0, 0, 0, 0));
++	SDL_SetAlpha(choice, 0, SDL_ALPHA_OPAQUE);
++	SDL_SetAlpha(arrow, 0, SDL_ALPHA_OPAQUE);
++	SDL_BlitSurface(choice, NULL, line, NULL);
++	SDL_Rect pos = {(Sint16)choice->w, 0, 0, 0};
++	SDL_BlitSurface(arrow, NULL, line, &pos);
++	SDL_FreeSurface(choice);
++	SDL_FreeSurface(arrow);
++	return line;
++}
++
+ void MenuMode::init(Configuration &c)
+ {
+ 	MENU_DEBUG_PRINTF("Init MenuMode\n");
+@@ -297,19 +398,17 @@ void MenuMode::init(Configuration &c)
+ 	if(!menu_small_info_font){
+ 		MENU_ERROR_PRINTF("ERROR in init_menu_SDL: Could not open menu font %s, %s\n", MENU_FONT_NAME_SMALL_INFO, SDL_GetError());
+ 	}
+-	/* Warned about but not required: without these the menu is English only,
+-	 * which is worse than the alternative and much better than no menu. */
+-	{
+-		int tier;
+-		for(tier = 0; tier < MENU_NB_FONT_TIERS; tier++){
+-			menu_tier_latin_font[tier] = TTF_OpenFont(MENU_FONT_NAME_TITLE, menu_font_tiers[tier][0]);
+-			menu_tier_cjk_font[tier] = TTF_OpenFont(MENU_FONT_NAME_CJK, menu_font_tiers[tier][1]);
+-			if(!menu_tier_latin_font[tier] || !menu_tier_cjk_font[tier]){
+-				MENU_ERROR_PRINTF("WARNING in init_menu_SDL: could not open tier %d (%d/%d), %s\n",
+-						tier, menu_font_tiers[tier][0], menu_font_tiers[tier][1], TTF_GetError());
+-			}
++	for(int tier = 0; tier < MENU_NB_FONT_TIERS; tier++){
++		menu_tier_latin_font[tier] = TTF_OpenFont(MENU_FONT_NAME_TITLE, menu_font_tiers[tier][0]);
++		if(!menu_tier_latin_font[tier]){
++			MENU_ERROR_PRINTF("WARNING in init_menu_SDL: could not open latin tier %d (%d), %s\n",
++					tier, menu_font_tiers[tier][0], TTF_GetError());
+ 		}
+ 	}
++	menu_show_cjk = read_menu_show_cjk();
++	if(menu_show_cjk){
++		open_cjk_fonts();
++	}
+ 	menu_nominal_title_font = menu_title_font;
+ 	menu_nominal_info_font = menu_info_font;
+ 
+@@ -384,11 +483,7 @@ void MenuMode::end( )
+ 	menu_nominal_info_font = NULL;
+ 
+ 	/// ------ Free Surfaces -------
+-	for(int i=0; i < nb_menu_zones; i++){
+-		if(menu_zone_surfaces[i] != NULL){
+-			SDL_FreeSurface(menu_zone_surfaces[i]);
+-		}
+-	}
++	free_menu_zones();
+ 	if(backup_hw_screen != NULL){
+ 		SDL_FreeSurface(backup_hw_screen);
+ 	}
+@@ -396,13 +491,6 @@ void MenuMode::end( )
+ 	SDL_FreeSurface(img_arrow_top);
+ 	SDL_FreeSurface(img_arrow_bottom);
+ 
+-	/// ------ Free Menu memory and reset vars -----
+-	if(idx_menus){
+-		free(idx_menus);
+-	}
+-	idx_menus=NULL;
+-	nb_menu_zones = 0;
+-
+ 	return;
+ }
+ 
+@@ -563,6 +651,14 @@ void MenuMode::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+ 		break;
++	case MENU_TYPE_LANGUAGE:
++		MENU_DEBUG_PRINTF("Init MENU_TYPE_LANGUAGE\n");
++		/// ------ Text ------
++		text_surface = render_menu_title("LANGUAGE", "语言", text_color);
++		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
++		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
++		break;
+ 	case MENU_TYPE_LAUNCHER:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_LAUNCHER\n");
+ 		/// ------ Text ------
+@@ -610,6 +706,8 @@ void MenuMode::init_menu_zones(){
+ 	add_menu_zone(MENU_TYPE_USB);
+ 	/// Init Theme Menu
+ 	add_menu_zone(MENU_TYPE_THEME);
++	/// Init Language Menu
++	add_menu_zone(MENU_TYPE_LANGUAGE);
+ 	/// Init Launcher Menu
+ 	add_menu_zone(MENU_TYPE_LAUNCHER);
+ 	/// Init Powerdown Menu
+@@ -617,6 +715,42 @@ void MenuMode::init_menu_zones(){
+ }
+ 
+ 
++void MenuMode::free_menu_zones(){
++	for(int i=0; i < nb_menu_zones; i++){
++		if(menu_zone_surfaces[i] != NULL){
++			SDL_FreeSurface(menu_zone_surfaces[i]);
++		}
++	}
++	free(menu_zone_surfaces);
++	menu_zone_surfaces = NULL;
++	free(idx_menus);
++	idx_menus = NULL;
++	nb_menu_zones = 0;
++}
++
++/* Zone titles are drawn once, into the zone surfaces, so a new language means
++ * building the zones again. Their order does not change, so menuItem holds. */
++void MenuMode::apply_menu_language(bool show_cjk){
++	if(show_cjk == menu_show_cjk){
++		return;
++	}
++	menu_show_cjk = show_cjk;
++	if(menu_show_cjk){
++		open_cjk_fonts();
++	}
++	free_menu_zones();
++	init_menu_zones();
++}
++
++/* Left and right on the LANGUAGE page: saved and applied at once, without A,
++ * since it is undone the same way. Unchanged if the card refuses. */
++void MenuMode::toggle_menu_language(){
++	const bool show_cjk = !menu_show_cjk;
++	if(write_menu_show_cjk(show_cjk)){
++		apply_menu_language(show_cjk);
++	}
++}
++
+ void MenuMode::init_menu_system_values(){
+ 	FILE *fp;
+ 	char res[100];
+@@ -868,6 +1002,13 @@ void MenuMode::menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8
+ 			}
+ 			break;
+ 
++		case MENU_TYPE_LANGUAGE:
++			text_surface = render_language_choice(menu_show_cjk, text_color);
++			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
++			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
++			break;
++
+ 		case MENU_TYPE_LAUNCHER:
+ 			if(menu_action){
+ 				sprintf(text_tmp, "In progress...");
+@@ -952,6 +1093,9 @@ int MenuMode::launch( )
+ 	indexChooseLayout = config->currentLayoutIdx_;
+ 	int returnCode = MENU_RETURN_OK;
+ 
++	/// ------ The file may have changed over USB since the last time ------
++	apply_menu_language(read_menu_show_cjk());
++
+ 	/// ------ Get System values -------
+ 	init_menu_system_values();
+ 	int prevItem=menuItem;
+@@ -1116,6 +1260,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_LANGUAGE){
++							toggle_menu_language();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_r:
+@@ -1172,6 +1321,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_LANGUAGE){
++							toggle_menu_language();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_a:
+diff --git a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+index f7c1164..c53b4bf 100755
+--- a/RetroFE/Source/Menu/MenuMode.h
++++ b/RetroFE/Source/Menu/MenuMode.h
+@@ -13,6 +13,7 @@ typedef enum{
+     MENU_TYPE_ASPECT_RATIO,
+     MENU_TYPE_USB,
+     MENU_TYPE_THEME,
++    MENU_TYPE_LANGUAGE,
+     MENU_TYPE_LAUNCHER,
+     MENU_TYPE_EXIT,
+     MENU_TYPE_POWERDOWN,
+@@ -106,6 +107,9 @@ private:
+             uint16_t height, uint8_t percentage, uint16_t nb_bars);
+     static void add_menu_zone(ENUM_MENU_TYPE menu_type);
+     static void init_menu_zones();
++    static void free_menu_zones();
++    static void apply_menu_language(bool show_cjk);
++    static void toggle_menu_language();
+     static void init_menu_system_values();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 

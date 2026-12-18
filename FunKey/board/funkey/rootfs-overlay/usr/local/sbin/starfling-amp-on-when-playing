@@ -6,7 +6,9 @@
 # Phase 1.3). RetroFE switches the amp itself when it plays a sound; an
 # emulator does not, so Instant Play starts this in the background.
 # After AMP_ON_TIMEOUT_TENTHS without a running stream (a program without
-# sound), it switches the amp on anyway, as boot did before.
+# sound), it switches the amp on anyway, as boot did before, unless sound
+# goes to USB headphones: the audio daemon starts this again when they are
+# unplugged.
 
 PCM_STATUS=/proc/asound/card0/pcm0p/sub0/status
 AMP_ON_TIMEOUT_TENTHS=30
@@ -22,5 +24,7 @@ while [ ${tenths} -lt ${AMP_ON_TIMEOUT_TENTHS} ]; do
     sleep 0.1
     tenths=$((tenths + 1))
 done
+
+[ ${tenths} -eq ${AMP_ON_TIMEOUT_TENTHS} ] && [ -d /proc/asound/card1 ] && exit 0
 
 audio_amp on >/dev/null 2>&1
