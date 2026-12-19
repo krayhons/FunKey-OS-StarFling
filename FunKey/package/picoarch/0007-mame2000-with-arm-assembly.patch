@@ -1,0 +1,29 @@
+--- a/Makefile
++++ b/Makefile
+@@ -76,6 +76,9 @@
+ gpsp_TYPES = gba,bin,zip
+ 
+ mame2000_REPO = https://github.com/libretro/mame2000-libretro
++# StarFling: for picoarch's platform name, mame2000 builds its C 68000 and Z80
++# unless told to use the ARM assembly ones.
++mame2000_FLAGS = USE_CYCLONE=1 USE_DRZ80=1
+ mame2000_TYPES = zip
+ 
+ mame2003_plus_REPO = https://github.com/libretro/mame2003-plus-libretro
+--- /dev/null
++++ b/patches/mame2000/0006-fireone-without-drz80.patch
+@@ -0,0 +1,14 @@
++Fire One draws stray blocks beside its picture frames with the ARM assembly
++Z80 (DrZ80). Use the C one for this game.
++
++--- a/src/libretro/frontend_list.h
+++++ b/src/libretro/frontend_list.h
++@@ -639,7 +639,7 @@
++ { "Finalizer - Super Transformation (bootleg)"                                                            ,"finalizb"     , "mame", 3, 0 } ,												
++ { "Finalizer - Super Transformation"                                                                      ,"finalizr"     , "mame", 3, 0 } ,												
++ { "Finest Hour (Japan)"                                                                                   ,"finehour"     , "mame", 3, 0 } ,												
++-{ "Fire One"                                                                                              ,"fireone"      , "mame", 3, 0 } ,												
+++{ "Fire One"                                                                                              ,"fireone"      , "mame", 1, 0 } ,												
++ { "Fire Shark"                                                                                            ,"fireshrk"     , "mame", 3, 0 } ,												
++ { "Fire Trap (Japan bootleg)"                                                                             ,"firetpbl"     , "mame", 3, 0 } ,												
++ { "Fire Trap"                                                                                             ,"firetrap"     , "mame", 3, 0 } ,												
