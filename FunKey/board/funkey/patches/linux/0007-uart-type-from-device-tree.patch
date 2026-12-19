@@ -1,0 +1,32 @@
+From: krayhons
+Subject: [PATCH] 8250_dw: take the UART type from the device tree
+
+Autoconfig finds out that the console UART has a 64-byte FIFO by
+busy-waiting 20 ms. The new property starfling,u6-16550a names the type
+it detects (U6_16550A), so the test is skipped.
+---
+--- a/drivers/tty/serial/8250/8250_dw.c
++++ b/drivers/tty/serial/8250/8250_dw.c
+@@ -545,6 +545,12 @@
+ 	if (!data->skip_autocfg)
+ 		dw8250_setup_port(p);
+ 
++	/* StarFling: known UART, skip autoconfig's 20 ms busy-wait */
++	if (device_property_read_bool(dev, "starfling,u6-16550a")) {
++		p->type = PORT_U6_16550A;
++		p->flags |= UPF_FIXED_TYPE;
++	}
++
+ 	/* If we have a valid fifosize, try hooking up DMA */
+ 	if (p->fifosize) {
+ 		data->dma.rxconf.src_maxburst = p->fifosize / 4;
+--- a/arch/arm/boot/dts/sun8i-v3s-funkey.dts
++++ b/arch/arm/boot/dts/sun8i-v3s-funkey.dts
+@@ -247,6 +247,7 @@
+ &uart0 {
+ 	pinctrl-0 = <&uart0_pins_a>;
+ 	pinctrl-names = "default";
++	starfling,u6-16550a;
+ 	status = "okay";
+ };
+ 

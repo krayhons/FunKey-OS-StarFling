@@ -1,0 +1,158 @@
+From: krayhons
+Subject: [PATCH] fbtft: bring the panel up from a worker, after the probe
+
+The kernel waits for every probe before it mounts root. The panel needs
+~130 ms of sleeps, which held root back ~65 ms after the SD card was
+ready. Initialise the panel and register the framebuffer from a worker
+instead. /dev/fb0 appears at ~0.26 s; rcS starts at ~0.4 s and RetroFE
+or a game opens it later still.
+
+With root no longer behind the panel, the wait for the SD card is the
+last one: poll for it every 1-2 ms instead of every msleep(5), which is
+10-20 ms with HZ=100.
+---
+--- a/include/linux/fbtft.h
++++ b/include/linux/fbtft.h
+@@ -243,6 +243,8 @@
+ 	struct spi_device *spi;
+ 	struct platform_device *pdev;
+ 	struct fb_info *info;
++	struct work_struct register_work;
++	bool registered;
+ 	struct fbtft_platform_data *pdata;
+ 	u16 *ssbuf;
+ 	u32 pseudo_palette[16];
+--- a/drivers/staging/fbtft/fbtft-core.c
++++ b/drivers/staging/fbtft/fbtft-core.c
+@@ -2213,6 +2213,55 @@
+ }
+ #endif
+ 
++/* Initialises the panel, registers the framebuffer and starts the updates */
++static void fbtft_register_worker(struct work_struct *work)
++{
++	struct fbtft_par *par = container_of(work, struct fbtft_par,
++					     register_work);
++	struct device *dev = par->info->device;
++	int err;
++
++	err = fbtft_register_framebuffer(par->info);
++	if (err < 0) {
++		dev_err(dev, "framebuffer registration failed: %d\n", err);
++		return;
++	}
++	par->registered = true;
++
++	/** Initialize TE interrupt */
++	if(par->pdata->te_irq_enabled){
++		/* Setting TE interrupt on Falling edge for now.
++		Should be rising according to the datasheet 
++		(time when display is not reading GRAM)
++		but falling is better in practice since it gives 
++		some delay that hides the tearing line */
++		/*#warning Rising edge for tests
++		err = request_irq(par->pdata->te_irq_id, irq_TE_handler, 
++				IRQF_SHARED | IRQF_TRIGGER_RISING,
++	            "TE", par->pdata);*/
++		err = request_irq(par->pdata->te_irq_id, irq_TE_handler, 
++				IRQF_SHARED | IRQF_TRIGGER_FALLING,
++	            "TE", par->pdata);
++		if (err < 0) {
++			dev_err(dev,"ERROR initializing TE signal irq\n");
++			par->pdata->te_irq_enabled = false;
++		}
++	}
++
++	/* Start constant Display update using spi async */
++	if (par->spi_async_mode) {
++		par->must_send_data_transfer_cmd = true;
++		par->write_line_start = 0;
++		par->write_line_end = par->info->var.yres - 1;
++		if (par->pdata->te_irq_enabled){
++			par->ready_for_spi_async = true;
++		}
++		else{
++			fbtft_start_new_screen_transfer_async(par);
++		}
++	}
++}
++
+ /**
+  * fbtft_probe_common() - Generic device probe() helper function
+  * @display: Display properties
+@@ -2326,42 +2375,17 @@
+ 	/* use platform_data provided functions above all */
+ 	fbtft_merge_fbtftops(&par->fbtftops, &pdata->display.fbtftops);
+ 	
+-	ret = fbtft_register_framebuffer(info);
+-	if (ret < 0)
+-		goto out_release;
+-
+-	/** Initialize TE interrupt */
+-	if(par->pdata->te_irq_enabled){
+-		/* Setting TE interrupt on Falling edge for now.
+-		Should be rising according to the datasheet 
+-		(time when display is not reading GRAM)
+-		but falling is better in practice since it gives 
+-		some delay that hides the tearing line */
+-		/*#warning Rising edge for tests
+-		err = request_irq(par->pdata->te_irq_id, irq_TE_handler, 
+-				IRQF_SHARED | IRQF_TRIGGER_RISING,
+-	            "TE", par->pdata);*/
+-		err = request_irq(par->pdata->te_irq_id, irq_TE_handler, 
+-				IRQF_SHARED | IRQF_TRIGGER_FALLING,
+-	            "TE", par->pdata);
+-		if (err < 0) {
+-			dev_err(dev,"ERROR initializing TE signal irq\n");
+-			par->pdata->te_irq_enabled = false;
+-		}
+-	}
+-
+-	/* Start constant Display update using spi async */
+-	if (par->spi_async_mode) {
+-		par->must_send_data_transfer_cmd = true;
+-		par->write_line_start = 0;
+-		par->write_line_end = par->info->var.yres - 1;
+-		if (par->pdata->te_irq_enabled){
+-			par->ready_for_spi_async = true;
+-		}
+-		else{
+-			fbtft_start_new_screen_transfer_async(par);
+-		}
+-	}
++	/*
++	 * StarFling: the panel needs ~130 ms of sleeps before it can be
++	 * registered. Do that from a worker: the kernel waits for all probes
++	 * before it mounts root, and root does not need the panel.
++	 */
++	if (par->spi)
++		spi_set_drvdata(par->spi, info);
++	if (par->pdev)
++		platform_set_drvdata(par->pdev, info);
++	INIT_WORK(&par->register_work, fbtft_register_worker);
++	queue_work(system_long_wq, &par->register_work);
+ 	return 0;
+ 
+ out_release:
+@@ -2390,7 +2414,9 @@
+ 	if (par)
+ 		fbtft_par_dbg(DEBUG_DRIVER_INIT_FUNCTIONS, par,
+ 			      "%s()\n", __func__);
+-	fbtft_unregister_framebuffer(info);
++	cancel_work_sync(&par->register_work);
++	if (par->registered)
++		fbtft_unregister_framebuffer(info);
+ 	fbtft_framebuffer_release(info);
+ 
+ 	return 0;
+--- a/init/do_mounts.c
++++ b/init/do_mounts.c
+@@ -588,7 +588,7 @@
+ 			saved_root_name);
+ 		while (driver_probe_done() != 0 ||
+ 			(ROOT_DEV = name_to_dev_t(saved_root_name)) == 0)
+-			msleep(5);
++			usleep_range(1000, 2000);
+ 		async_synchronize_full();
+ 	}
+ 
