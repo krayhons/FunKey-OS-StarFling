@@ -1,0 +1,22 @@
+--- a/Makefile
++++ b/Makefile
+@@ -211,13 +211,18 @@
+ $(BIN): libpicofe/.patched $(OBJS)
+ 	$(CC) $(OBJS) $(LDFLAGS) -o $(BIN)
+ 
++# StarFling: picoarch reads only the English core options. The translations
++# are large tables of pointers that the loader reads from SD and relocates
++# at every game start; leave them out where they are most of the core's data.
++ENGLISH_ONLY_CORES = fceumm gambatte mednafen_pce_fast mednafen_wswan
++
+ define CORE_template =
+ 
+ $1_REPO ?= https://github.com/libretro/$(1)/
+ 
+ $1_BUILD_PATH ?= $(1)
+ 
+-$1_MAKE = make $(and $($1_MAKEFILE),-f $($1_MAKEFILE)) platform=$(core_platform) $(and $(DEBUG),DEBUG=$(DEBUG)) $(and $(PROFILE),PROFILE=$(PROFILE)) CC=$(CC) CXX=$(CXX) $($(1)_FLAGS)
++$1_MAKE = make $(and $($1_MAKEFILE),-f $($1_MAKEFILE)) platform=$(core_platform) $(and $(DEBUG),DEBUG=$(DEBUG)) $(and $(PROFILE),PROFILE=$(PROFILE)) CC="$(CC)$(if $(filter $(1),$(ENGLISH_ONLY_CORES)), -DHAVE_NO_LANGEXTRA)" CXX="$(CXX)$(if $(filter $(1),$(ENGLISH_ONLY_CORES)), -DHAVE_NO_LANGEXTRA)" $($(1)_FLAGS)
+ 
+ $(1):
+ 	git clone $(if $($1_REVISION),,--depth 1) --recursive $$($(1)_REPO) $(1)
