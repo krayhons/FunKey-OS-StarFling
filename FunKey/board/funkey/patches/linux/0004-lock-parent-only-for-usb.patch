@@ -1,0 +1,137 @@
+From: krayhons
+Subject: [PATCH] driver core: hold the parent's lock only when the bus needs it
+
+Binding a driver took the lock of the device's parent for every bus,
+although only USB needs it. On the V3s all on-chip devices share one
+parent (/soc), so while one of them was being probed asynchronously the
+others waited: at boot, 70 ms behind the backlight, then 24 ms and 70 ms
+behind the EHCI and OHCI USB hosts, all before the SD card's own probe.
+
+Same change as upstream 8c97a46af04b ("driver core: hold dev's parent
+lock when needed"): a bus asks for it with need_parent_lock, and USB does.
+---
+--- a/include/linux/device.h
++++ b/include/linux/device.h
+@@ -135,6 +135,8 @@
+ 
+ 	struct subsys_private *p;
+ 	struct lock_class_key lock_key;
++
++	bool need_parent_lock;
+ };
+ 
+ extern int __must_check bus_register(struct bus_type *bus);
+--- a/drivers/base/bus.c
++++ b/drivers/base/bus.c
+@@ -186,10 +186,10 @@
+ 
+ 	dev = bus_find_device_by_name(bus, NULL, buf);
+ 	if (dev && dev->driver == drv) {
+-		if (dev->parent)	/* Needed for USB */
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_lock(dev->parent);
+ 		device_release_driver(dev);
+-		if (dev->parent)
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_unlock(dev->parent);
+ 		err = count;
+ 	}
+@@ -213,12 +213,12 @@
+ 
+ 	dev = bus_find_device_by_name(bus, NULL, buf);
+ 	if (dev && dev->driver == NULL && driver_match_device(drv, dev)) {
+-		if (dev->parent)	/* Needed for USB */
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_lock(dev->parent);
+ 		device_lock(dev);
+ 		err = driver_probe_device(drv, dev);
+ 		device_unlock(dev);
+-		if (dev->parent)
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_unlock(dev->parent);
+ 
+ 		if (err > 0) {
+@@ -737,10 +737,10 @@
+ 	int ret = 0;
+ 
+ 	if (!dev->driver) {
+-		if (dev->parent)	/* Needed for USB */
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_lock(dev->parent);
+ 		ret = device_attach(dev);
+-		if (dev->parent)
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_unlock(dev->parent);
+ 	}
+ 	return ret < 0 ? ret : 0;
+@@ -772,10 +772,10 @@
+ int device_reprobe(struct device *dev)
+ {
+ 	if (dev->driver) {
+-		if (dev->parent)        /* Needed for USB */
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_lock(dev->parent);
+ 		device_release_driver(dev);
+-		if (dev->parent)
++		if (dev->parent && dev->bus->need_parent_lock)
+ 			device_unlock(dev->parent);
+ 	}
+ 	return bus_rescan_devices_helper(dev, NULL);
+--- a/drivers/base/dd.c
++++ b/drivers/base/dd.c
+@@ -784,13 +784,13 @@
+ 		return ret;
+ 	} /* ret > 0 means positive match */
+ 
+-	if (dev->parent)	/* Needed for USB */
++	if (dev->parent && dev->bus->need_parent_lock)
+ 		device_lock(dev->parent);
+ 	device_lock(dev);
+ 	if (!dev->driver)
+ 		driver_probe_device(drv, dev);
+ 	device_unlock(dev);
+-	if (dev->parent)
++	if (dev->parent && dev->bus->need_parent_lock)
+ 		device_unlock(dev->parent);
+ 
+ 	return 0;
+@@ -826,11 +826,11 @@
+ 
+ 		while (device_links_busy(dev)) {
+ 			device_unlock(dev);
+-			if (parent)
++			if (parent && dev->bus->need_parent_lock)
+ 				device_unlock(parent);
+ 
+ 			device_links_unbind_consumers(dev);
+-			if (parent)
++			if (parent && dev->bus->need_parent_lock)
+ 				device_lock(parent);
+ 
+ 			device_lock(dev);
+@@ -885,7 +885,7 @@
+ 				    struct device_driver *drv,
+ 				    struct device *parent)
+ {
+-	if (parent)
++	if (parent && dev->bus && dev->bus->need_parent_lock)
+ 		device_lock(parent);
+ 
+ 	device_lock(dev);
+@@ -893,7 +893,7 @@
+ 		__device_release_driver(dev, parent);
+ 
+ 	device_unlock(dev);
+-	if (parent)
++	if (parent && dev->bus && dev->bus->need_parent_lock)
+ 		device_unlock(parent);
+ }
+ 
+--- a/drivers/usb/core/driver.c
++++ b/drivers/usb/core/driver.c
+@@ -1914,4 +1914,5 @@
+ 	.name =		"usb",
+ 	.match =	usb_device_match,
+ 	.uevent =	usb_uevent,
++	.need_parent_lock =	true,
+ };

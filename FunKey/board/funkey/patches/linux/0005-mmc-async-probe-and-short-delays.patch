@@ -1,0 +1,37 @@
+From: krayhons
+Subject: [PATCH] mmc: probe sunxi-mmc asynchronously, do not round up delays
+
+The host's probe powers the card up with two 10 ms delays. With HZ=100,
+msleep(10) takes about 20 ms, and the card's initialisation has more of
+them. Use usleep_range() for delays up to 20 ms, as upstream does, and
+probe the host asynchronously so the rest of the boot goes on meanwhile.
+The board has one SD host, so the mmcblk0 name cannot change.
+---
+--- a/drivers/mmc/core/core.h
++++ b/drivers/mmc/core/core.h
+@@ -61,12 +61,10 @@
+ 
+ static inline void mmc_delay(unsigned int ms)
+ {
+-	if (ms < 1000 / HZ) {
+-		cond_resched();
+-		mdelay(ms);
+-	} else {
++	if (ms <= 20)
++		usleep_range(ms * 1000, ms * 1250);
++	else
+ 		msleep(ms);
+-	}
+ }
+ 
+ void mmc_rescan(struct work_struct *work);
+--- a/drivers/mmc/host/sunxi-mmc.c
++++ b/drivers/mmc/host/sunxi-mmc.c
+@@ -1387,6 +1387,7 @@
+ static struct platform_driver sunxi_mmc_driver = {
+ 	.driver = {
+ 		.name	= "sunxi-mmc",
++		.probe_type = PROBE_PREFER_ASYNCHRONOUS,
+ 		.of_match_table = of_match_ptr(sunxi_mmc_of_match),
+ 	},
+ 	.probe		= sunxi_mmc_probe,
