@@ -55,7 +55,7 @@ on Instant Play resume.
 | `master` through #34, old card | ~1.86 s | 1.032 s | handoff 1.6 |
 | `master` `5e00cf0`, re-flashed card | 1.976 s | not measured | handoff 1.7 |
 | #37 with #39 and #40 (n=6), same card | 1.791 s | not measured | handoff 1.7 |
-| #44 (open), same card | 1.416 s | 0.721 s | handoff 1.7 |
+| `master` `b3d3be1` (#44), same card | 1.416 s | 0.721 s | handoff 1.7 |
 
 The re-flashed card is the reference from now on (the old card was
 partly corrupt and laid out differently). With #33, a resumed game's
@@ -64,18 +64,16 @@ content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
 phone-video round is open.
 
-- **Merged:** #3, #4, #6-#37, #39-#43 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#44 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
-  USB headphone crackle fix, menu language option, GameBoy default theme).
+  USB headphone crackle fix, menu language option, GameBoy default theme, kernel probe waits,
+  lighter emulator cores).
 - **Device:** the old card was corrupt and a backup carried it forward
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Open:** #44 (kernel probe waits and lighter cores: menu 1.698 ->
-  1.416 s, resumed GB game loaded 1.385 -> 1.106 s; K's hand checks
-  passed, waiting for CI and K's merge OK).
 - **Next steps (from handoff 1.7):** flash a full image and run the 1.8
   checklist (changes since `5e00cf0` were tested as single files);
   phone-video round for the pre-kernel time, then decide on 1.6 U-Boot;
