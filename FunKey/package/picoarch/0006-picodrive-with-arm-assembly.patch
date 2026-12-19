@@ -1,0 +1,31 @@
+--- a/Makefile
++++ b/Makefile
+@@ -97,6 +97,9 @@
+ pcsx_rearmed_TYPES = bin,cue,img,mdf,pbp,toc,cbn,m3u,chd
+ 
+ picodrive_MAKEFILE = Makefile.libretro
++# StarFling: for picoarch's platform name, picodrive turns its ARM assembly
++# (68000, Z80, SVP recompiler, drawing and sound) off unless told not to.
++picodrive_FLAGS = NO_ARM_ASM=0
+ picodrive_TYPES = bin,gen,smd,md,32x,cue,iso,chd,sms,gg,m3u,68k,sgd
+ 
+ pokemini_TYPES = min
+--- /dev/null
++++ b/patches/picodrive/0004-build-cyclone-generator-for-host.patch
+@@ -0,0 +1,16 @@
++Cyclone.s is written by a generator that runs on the build machine. picoarch
++gets CC and CXX on make's command line, which override the exported host
++compilers, so the generator was built for ARM and could not run. Pass the
++host compilers on the command line too.
++
++--- a/platform/common/common.mak
+++++ b/platform/common/common.mak
++@@ -202,7 +202,7 @@
++ $(FR)cpu/cyclone/Cyclone.s: $(FR)cpu/$(CYCLONE_CONFIG)
++ 	@echo building Cyclone...
++ 	@export CC="$(CYCLONE_CC)" CXX="$(CYCLONE_CXX)" CFLAGS=-O2 CXXFLAGS=-O2 CPPFLAGS="" LDFLAGS="" && \
++-		make -C $(R)cpu/cyclone/ CONFIG_FILE=../$(CYCLONE_CONFIG) HAVE_ARMv6=$(HAVE_ARMv6)
+++		make -C $(R)cpu/cyclone/ CC="$(CYCLONE_CC)" CXX="$(CYCLONE_CXX)" CONFIG_FILE=../$(CYCLONE_CONFIG) HAVE_ARMv6=$(HAVE_ARMv6)
++ 
++ $(FR)cpu/cyclone/Cyclone.s: $(FR)cpu/cyclone/*.cpp $(FR)cpu/cyclone/*.h
++ 
