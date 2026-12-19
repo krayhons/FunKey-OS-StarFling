@@ -1,14 +1,23 @@
 #!/bin/sh
 
-THIS=$(basename $0)
+source /usr/local/lib/bootenv
 
 case "$1" in
     start)
-	first_boot_ok=$(fw_printenv -n first_boot_ok 2>/dev/null)
+	if bootenv_get first_boot_ok; then
+	    first_boot_ok="${BOOTENV_VALUE}"
+	else
+	    first_boot_ok=$(fw_printenv -n first_boot_ok 2>/dev/null)
+	fi
 	if ! [ ! "${first_boot_ok}" -ne "${first_boot_ok}" ] 2> /dev/null; then
+	    # first_boot may change variables
+	    bootenv_clear
 	    first_boot
 	fi
-	!(hwclock) && date --set "2023-01-01 00:00:00" && hwclock -uw
+	# The kernel has set the system time from the RTC (RTC_HCTOSYS); this
+	# is only for an RTC without a valid time. Reading its time in sysfs
+	# fails in that case, as hwclock does, but needs no fork.
+	read -r rtc_time 2>/dev/null < /sys/class/rtc/rtc0/since_epoch || hwclock || { date --set "2023-01-01 00:00:00" && hwclock -uw; }
 	;;
     stop)
 	;;

@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 LAUNCHER_FILE="$HOME/Launchers/launcher.txt"
 FRONTEND_FILE="$HOME/.frontend"
 PREVENT_LAUNCHER_FILE="/mnt/prevent_launcher"
@@ -14,6 +14,7 @@ REBOOTING_FILE="/run/rebooting"
 LAST_OPK_FILE="/mnt/last_opk"
 
 source /usr/local/lib/bootmark
+source /usr/local/lib/mounts
 
 # Convert old launcher file to new frontend
 if [ -f "${LAUNCHER_FILE}" ]; then
@@ -50,7 +51,8 @@ set_frontend() {
 }
 
 get_frontend() {
-    local frontend=$(cat "${FRONTEND_FILE}" 2>/dev/null | head -1)
+    local frontend=""
+    [ -r "${FRONTEND_FILE}" ] && read -r frontend < "${FRONTEND_FILE}"
 
     # Check if not empty
     if [ "x${frontend}" = "x" ]; then
@@ -67,7 +69,7 @@ init_frontend() {
 		>&2 echo "${LOCK_FILE} already exists"
 		exit 1
     fi
-    touch "${LOCK_FILE}"
+    : > "${LOCK_FILE}"
 
     # Then loop to launch the frontend indefinitely
     while true; do
@@ -79,7 +81,7 @@ init_frontend() {
 		else
 
 		    # Umount any remaining OPK, if any
-		    umount /opk >/dev/null 2>&1
+		    is_mounted /opk && umount /opk >/dev/null 2>&1
 		    if [ -r "${LAST_OPK_FILE}" -a ! -f "${REBOOTING_FILE}" ]; then
 				rm "${LAST_OPK_FILE}"
 		    fi

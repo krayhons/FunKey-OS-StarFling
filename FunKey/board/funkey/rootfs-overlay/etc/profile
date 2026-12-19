@@ -1,7 +1,8 @@
 export PATH="/usr/local/games:/usr/games:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
 if [ "$PS1" ]; then
-	if [ "`id -u`" -eq 0 ]; then
+	# login sets USER; asking id costs a fork on the boot path
+	if [ "${USER:-`id -un`}" = "root" ]; then
 		export PS1='\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\# '
 	else
 		export PS1='\[\033[01;32m\]\u@\h\[\033[00m\]:\[\033[01;34m\]\w\[\033[00m\]\$ '

@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF=$(basename ${0})
+SELF="${0##*/}"
 LAST_MAPPING="/mnt/FunKey/.last_mapping.key"
 FIFO="/tmp/fkgpiod.fifo"
 
