@@ -55,6 +55,7 @@ on Instant Play resume.
 | `master` through #34, old card | ~1.86 s | 1.032 s | handoff 1.6 |
 | `master` `5e00cf0`, re-flashed card | 1.976 s | not measured | handoff 1.7 |
 | #37 with #39 and #40 (n=6), same card | 1.791 s | not measured | handoff 1.7 |
+| #44 (open), same card | 1.416 s | 0.721 s | handoff 1.7 |
 
 The re-flashed card is the reference from now on (the old card was
 partly corrupt and laid out differently). With #33, a resumed game's
@@ -72,13 +73,14 @@ phone-video round is open.
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Open:** nothing but notes. `e079de8` has not yet been installed as a
-  full image; its parts were tested as single files.
-- **Next steps (from handoff 1.7):** flash the `e079de8` image and run the
-  1.8 checklist; picoarch `core_open` (~240 ms of SD reads, the GB floor);
-  kernel pwm_backlight 76 ms (needs an `initcall_debug` boot) and UART
-  console 21 ms; exec -> main SD reads; phone-video round; rest of 1.5a;
-  1.6 U-Boot.
+- **Open:** #44 (kernel probe waits and lighter cores: menu 1.698 ->
+  1.416 s, resumed GB game loaded 1.385 -> 1.106 s; K's hand checks
+  passed, waiting for CI and K's merge OK).
+- **Next steps (from handoff 1.7):** flash a full image and run the 1.8
+  checklist (changes since `5e00cf0` were tested as single files);
+  phone-video round for the pre-kernel time, then decide on 1.6 U-Boot;
+  userspace before the frontend; exec -> main SD reads; shorter amp
+  warm-up; rest of 1.5a.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 
