@@ -14,10 +14,10 @@ case "$1" in
 	    bootenv_clear
 	    first_boot
 	fi
-	# The kernel has set the system time from the RTC (RTC_HCTOSYS); this
-	# is only for an RTC without a valid time. Reading its time in sysfs
-	# fails in that case, as hwclock does, but needs no fork.
-	read -r rtc_time 2>/dev/null < /sys/class/rtc/rtc0/since_epoch || hwclock || { date --set "2023-01-01 00:00:00" && hwclock -uw; }
+	# If the RTC has a valid time, the kernel has set the system clock from
+	# it (RTC_HCTOSYS). A clock past 2023-01-01 therefore needs no hwclock;
+	# it would otherwise still be near 1970.
+	[ "${EPOCHSECONDS:-0}" -ge 1672531200 ] || hwclock || { date --set "2023-01-01 00:00:00" && hwclock -uw; }
 	;;
     stop)
 	;;
