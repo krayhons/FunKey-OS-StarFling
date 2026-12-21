@@ -1,0 +1,114 @@
+#!/bin/sh
+
+# What the USB-C port offers a computer: the card as a USB drive (MOUNT USB)
+# or adb. The choice is the flag file /mnt/adb, as before; the menus' USB
+# MODE page sets it, and the change applies at once rather than at the
+# next start (StarFling, after plorpOS's "USB at start" setting).
+#
+#   usb_mode get           print the chosen mode: drive or adb
+#   usb_mode set MODE      save MODE, then apply it in the background
+#   usb_mode apply         make the USB gadget match the chosen mode
+#
+# The gadget is set up once at boot by share (a few seconds late, off the
+# boot path) through "usb_mode apply", so switches and that first set-up
+# never run at the same time.
+
+SELF=${SELF:-${0##*/}}
+
+source /usr/local/lib/utils
+
+ADB_FLAG=/mnt/adb
+GADGET=/sys/kernel/config/usb_gadget/FunKey
+LOCK_DIR=/var/lock/usb_mode.lock
+
+usage() {
+    die 15 "Usage ${SELF} {get|set drive|set adb|apply}"
+}
+
+# The chosen mode
+wanted() {
+    if [ -f ${ADB_FLAG} ]; then
+	echo adb
+    else
+	echo drive
+    fi
+}
+
+# What the gadget offers now: none until it has been set up
+current() {
+    if [ -e ${GADGET}/functions/ffs.adb ]; then
+	echo adb
+    elif [ -e ${GADGET}/functions/mass_storage.mmcblk0p4 ]; then
+	echo drive
+    else
+	echo none
+    fi
+}
+
+# Change the gadget to the chosen mode. The adb script tears down one kind
+# and sets up the other; it waits 5 s for the UDC when starting adb.
+apply_once() {
+    local want=$(wanted) have=$(current)
+
+    if [ "${have}" = "${want}" ]; then
+	return 0
+    fi
+    case "${have}" in
+	none)
+	    (source /usr/local/sbin/usb_gadget; init_usb_gadget)
+	    ;;
+	drive)
+	    adb start
+	    ;;
+	adb)
+	    adb stop
+	    ;;
+    esac
+}
+
+# Only one apply at a time. One that finds another running leaves the work
+# to it: the running one checks the choice again before it lets go, so a
+# change made meanwhile is not lost.
+apply() {
+    while mkdir ${LOCK_DIR} 2>/dev/null; do
+	apply_once
+	rmdir ${LOCK_DIR}
+	[ "$(current)" = "$(wanted)" ] && return 0
+    done
+    return 0
+}
+
+# Save the choice. The flag file is empty, so what has to reach the card is
+# its directory entry.
+set_mode() {
+    case "${1}" in
+	adb)
+	    : > ${ADB_FLAG} || die 1 "cannot create ${ADB_FLAG}"
+	    ;;
+	drive)
+	    rm -f ${ADB_FLAG} || die 1 "cannot remove ${ADB_FLAG}"
+	    ;;
+	*)
+	    usage
+	    ;;
+    esac
+    sync
+}
+
+case "${1}" in
+    get)
+	wanted
+	;;
+    set)
+	[ ${#} -eq 2 ] || usage
+	set_mode "${2}"
+	nice -n 10 "${0}" apply >/dev/null 2>&1 </dev/null &
+	;;
+    apply)
+	apply
+	;;
+    *)
+	usage
+	;;
+esac
+exit 0

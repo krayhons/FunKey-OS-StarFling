@@ -1,0 +1,140 @@
+RetroFE: add a USB MODE page to the quick menu
+
+Chooses what the USB-C port offers a computer: the card as a USB drive
+(MOUNT USB) or adb. Left and right switch at once through usb_mode,
+which saves the choice as /mnt/adb and changes the USB gadget in the
+background. Taken from plorpOS's "USB at start" setting.
+
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index 7d1ec46..c2a0a66 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -154,6 +154,12 @@ int MenuMode::indexChooseLayout = 0;
+ int usb_data_connected = 0;
+ int usb_sharing = 0;
+ 
++/* What the USB-C port offers a computer: adb while this file exists, the card
++ * as a USB drive otherwise. The USB MODE page changes it through usb_mode,
++ * which also switches the USB gadget at once. Read here without a fork. */
++#define USB_MODE_ADB_FILE           "/mnt/adb"
++static bool usb_mode_adb = false;
++
+ 
+ /// -------------- FUNCTIONS IMPLEMENTATION --------------
+ 
+@@ -643,6 +649,14 @@ void MenuMode::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);*/
+ 		break;
++	case MENU_TYPE_USB_MODE:
++		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB_MODE\n");
++		/// ------ Text ------
++		text_surface = render_menu_title("USB MODE", "USB模式", text_color);
++		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
++		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
++		break;
+ 	case MENU_TYPE_THEME:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_THEME\n");
+ 		/// ------ Text ------
+@@ -704,6 +718,8 @@ void MenuMode::init_menu_zones(){
+ 	//add_menu_zone(MENU_TYPE_EXIT);
+ 	/// Init USB Menu
+ 	add_menu_zone(MENU_TYPE_USB);
++	/// Init USB Mode Menu
++	add_menu_zone(MENU_TYPE_USB_MODE);
+ 	/// Init Theme Menu
+ 	add_menu_zone(MENU_TYPE_THEME);
+ 	/// Init Language Menu
+@@ -751,6 +767,16 @@ void MenuMode::toggle_menu_language(){
+ 	}
+ }
+ 
++/* Left and right on the USB MODE page: saved and applied at once, like the
++ * language. usb_mode switches the gadget in the background (about 5 s for adb),
++ * so the menu does not wait. Unchanged if usb_mode fails. */
++void MenuMode::toggle_usb_mode(){
++	const bool adb = !usb_mode_adb;
++	if(Utils::executeRawPath(adb?SHELL_CMD_USB_MODE_SET_ADB:SHELL_CMD_USB_MODE_SET_DRIVE)){
++		usb_mode_adb = adb;
++	}
++}
++
+ void MenuMode::init_menu_system_values(){
+ 	FILE *fp;
+ 	char res[100];
+@@ -798,6 +824,7 @@ void MenuMode::init_menu_system_values(){
+ 	}
+ 
+ 	/// ------- Get USB Value -------
++	usb_mode_adb = access(USB_MODE_ADB_FILE, F_OK) == 0;
+ 	usb_data_connected = Utils::executeRawPath(SHELL_CMD_SHARE_IS_USB_DATA_CONNECTED);
+ 	usb_sharing = Utils::executeRawPath(SHELL_CMD_SHARE_IS_SHARING);
+ 
+@@ -1002,6 +1029,13 @@ void MenuMode::menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8
+ 			}
+ 			break;
+ 
++		case MENU_TYPE_USB_MODE:
++			text_surface = render_menu_info(usb_mode_adb?"< ADB >":"< USB DRIVE >", NULL, text_color);
++			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
++			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
++			break;
++
+ 		case MENU_TYPE_LANGUAGE:
+ 			text_surface = render_language_choice(menu_show_cjk, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+@@ -1265,6 +1299,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++							toggle_usb_mode();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_r:
+@@ -1326,6 +1365,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++							toggle_usb_mode();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_a:
+diff --git a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+index c53b4bf..478dd48 100755
+--- a/RetroFE/Source/Menu/MenuMode.h
++++ b/RetroFE/Source/Menu/MenuMode.h
+@@ -12,6 +12,7 @@ typedef enum{
+     MENU_TYPE_LOAD,
+     MENU_TYPE_ASPECT_RATIO,
+     MENU_TYPE_USB,
++    MENU_TYPE_USB_MODE,
+     MENU_TYPE_THEME,
+     MENU_TYPE_LANGUAGE,
+     MENU_TYPE_LAUNCHER,
+@@ -53,6 +54,8 @@ typedef enum {ASPECT_RATIOS} ENUM_ASPECT_RATIOS_TYPES;
+ #define SHELL_CMD_SHARE_START                   "share start"
+ #define SHELL_CMD_SHARE_STOP                    "share stop"
+ #define SHELL_CMD_SHARE_IS_SHARING              "share is_sharing"
++#define SHELL_CMD_USB_MODE_SET_DRIVE            "usb_mode set drive"
++#define SHELL_CMD_USB_MODE_SET_ADB              "usb_mode set adb"
+ #define SHELL_CMD_POWERDOWN                     "powerdown"
+ #define SHELL_CMD_POWERDOWN_HANDLE              "powerdown handle"
+ #define SHELL_CMD_FRONTEND_SET_GMENU2X          "frontend set gmenu2x"
+@@ -110,6 +113,7 @@ private:
+     static void free_menu_zones();
+     static void apply_menu_language(bool show_cjk);
+     static void toggle_menu_language();
++    static void toggle_usb_mode();
+     static void init_menu_system_values();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 
