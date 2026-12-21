@@ -42,7 +42,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
 | D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
 
-## Status (updated 2026-12-18, after #39)
+## Status (updated 2026-12-21, after #55)
 
 Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
 reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
@@ -56,6 +56,7 @@ on Instant Play resume.
 | `master` `5e00cf0`, re-flashed card | 1.976 s | not measured | handoff 1.7 |
 | #37 with #39 and #40 (n=6), same card | 1.791 s | not measured | handoff 1.7 |
 | `master` `b3d3be1` (#44), same card | 1.416 s | 0.721 s | handoff 1.7 |
+| #48 to #53 (n=6), same card | 1.341 s | not measured | handoff 1.3-2026-12-21 |
 
 The re-flashed card is the reference from now on (the old card was
 partly corrupt and laid out differently). With #33, a resumed game's
@@ -64,7 +65,7 @@ content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
 phone-video round is open.
 
-- **Merged:** #3, #4, #6-#44 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#45, #48-#55 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
@@ -74,11 +75,11 @@ phone-video round is open.
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Next steps (from handoff 1.7):** flash a full image and run the 1.8
+- **Next steps (from handoff 1.3-2026-12-21):** find the cause of the
+  occasional 1.5 to 2.6 s starts; flash a full image and run the 1.8
   checklist (changes since `5e00cf0` were tested as single files);
   phone-video round for the pre-kernel time, then decide on 1.6 U-Boot;
-  userspace before the frontend; exec -> main SD reads; shorter amp
-  warm-up; rest of 1.5a.
+  shorter amp warm-up; rest of 1.5a.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 

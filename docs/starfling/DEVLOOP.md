@@ -185,9 +185,13 @@ the power button; you do the power cycles and the phone-video timing (see
 (`/tmp/fkgpiod.fifo`), which reach the menu or game like real presses. FN
 combinations that run commands (volume, brightness) are not keys; call the
 command instead (`volume up`). Presses reach SDL programs only while one owns
-the console, so they do nothing during a restart. A sequence that drops adb
-(USB MODE to USB drive) can run unattended: push a script that writes to the
-fifo and start it with `nohup sh script &`.
+the console, so they do nothing during a restart. A sequence that
+drops adb (USB MODE to USB drive) can run unattended: push a script that
+writes to the fifo and start it with `setsid sh script &`; with `nohup` it
+dies with the adb session. While `/mnt/starfling-dev/adb-return-s` holds a
+number of seconds, a switch to USB drive returns to adb after that long.
+Take a screenshot before pressing anything: the menu may be open on a page
+where a key changes a setting.
 
 `nano-shot.py` reads `/dev/fb0`, which is the 240x240 panel image. Both are
 after plorpOS's `tools/nanokey.c` and `tools/nano-shot.py` (MIT).
