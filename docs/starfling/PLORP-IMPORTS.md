@@ -132,6 +132,11 @@ use it in test builds only.
 
 ## Tasks
 
+Status 2026-12-21 (handoff 1.3-2026-12-21): P1 done without a DAC (games
+and RetroFE use `/dev/dsp`); audio item 5 dropped, it changes nothing here;
+P5a needed no change (`meta.db` has the names); P5b, P5c, P5d and P5e are
+merged as #53, #49 (without usbnet), #51 and #50; the fork's bench is #54.
+
 Sizes as in `plan.md`. Listed in the suggested order.
 
 | ID | Task | When | Model | Effort | Size |
