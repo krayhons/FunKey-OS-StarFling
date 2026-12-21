@@ -1,0 +1,147 @@
+Keep the chosen theme when the firmware is updated
+
+The theme selector wrote its choice to layout.conf next to RetroFE, on the
+rootfs. A .fwu replaces that partition, so every update went back to the
+default theme.
+
+Save it as layout.conf in RetroFE's folder on the share partition instead,
+where updates leave it alone and where it needs no writable rootfs. The
+layout.conf in the image stays as the default: it counts until a theme is
+chosen, and when the chosen one is no longer installed.
+
+diff --git a/RetroFE/Source/Database/Configuration.cpp b/RetroFE/Source/Database/Configuration.cpp
+index 52c7f47..e11b0fb 100755
+--- a/RetroFE/Source/Database/Configuration.cpp
++++ b/RetroFE/Source/Database/Configuration.cpp
+@@ -29,6 +29,8 @@
+ #include <sys/types.h>
+ #include <unistd.h>
+ #else
++#include <cstdio>
++#include <fcntl.h>
+ #include <sys/types.h>
+ #include <unistd.h>
+ #endif
+@@ -454,6 +456,82 @@ bool Configuration::exportCurrentLayout(std::string layoutFilePath, std::string
+     return retVal;
+ }
+ 
++// StarFling: the file that names the theme to load. The user's choice is on
++// the share partition, which a firmware update keeps. The layout.conf in the
++// image is the default: it counts until a theme is chosen, and when the
++// chosen one is no longer installed. Call after importLayouts.
++std::string Configuration::currentLayoutFile()
++{
++    std::string defaultFile = Utils::combinePath(absolutePath, "layout.conf");
++
++    if(userPath.empty())
++    {
++        return defaultFile;
++    }
++
++    std::string userFile = Utils::combinePath(userPath, "layout.conf");
++    std::ifstream ifs(userFile.c_str());
++    std::string line;
++
++    if(!std::getline(ifs, line))
++    {
++        return defaultFile;
++    }
++
++    std::string layoutName = trimEnds(Utils::filterComments(line));
++
++    for(std::vector<LayoutPair>::iterator it = layouts_.begin(); it != layouts_.end(); ++it)
++    {
++        if(Utils::getFileName(it->first) == layoutName)
++        {
++            return userFile;
++        }
++    }
++
++    Logger::write(Logger::ZONE_NOTICE, "Configuration", "Theme \"" + layoutName + "\" in \"" + userFile + "\" is not installed, using the default");
++
++    return defaultFile;
++}
++
++// Written to a new file and renamed over the old one, so a power loss leaves
++// one of the two
++bool Configuration::saveCurrentLayout(std::string layoutName)
++{
++    if(userPath.empty())
++    {
++        return exportCurrentLayout(Utils::combinePath(absolutePath, "layout.conf"), layoutName);
++    }
++
++    std::string file = Utils::combinePath(userPath, "layout.conf");
++    std::string tmp = file + ".new";
++    FILE *f = fopen(tmp.c_str(), "w");
++    bool saved = false;
++
++    if(f)
++    {
++        saved = fprintf(f, "%s\n", layoutName.c_str()) > 0 && fflush(f) == 0 && fsync(fileno(f)) == 0;
++        saved = fclose(f) == 0 && saved;
++        saved = saved && rename(tmp.c_str(), file.c_str()) == 0;
++    }
++
++    if(!saved)
++    {
++        Logger::write(Logger::ZONE_ERROR, "Configuration", "Could not save theme \"" + layoutName + "\" in \"" + file + "\"");
++        remove(tmp.c_str());
++        return false;
++    }
++
++    int dir = open(userPath.c_str(), O_RDONLY | O_DIRECTORY);
++
++    if(dir >= 0)
++    {
++        fsync(dir);
++        close(dir);
++    }
++
++    return true;
++}
++
+ 
+ bool Configuration::parseLine(std::string collection, std::string keyPrefix, std::string line, int lineCount)
+ {
+diff --git a/RetroFE/Source/Database/Configuration.h b/RetroFE/Source/Database/Configuration.h
+index 7c4c926..06b86b1 100755
+--- a/RetroFE/Source/Database/Configuration.h
++++ b/RetroFE/Source/Database/Configuration.h
+@@ -39,6 +39,8 @@ public:
+     bool importLayouts(std::string folder, std::string file, bool userLayout=false, bool mustExist = true);
+     bool importCurrentLayout(std::string folder, std::string file, bool mustExist = true);
+     bool exportCurrentLayout(std::string layoutFilePath, std::string layoutName);
++    std::string currentLayoutFile();
++    bool saveCurrentLayout(std::string layoutName);
+     bool getProperty(std::string key, std::string &value);
+     bool getProperty(std::string key, int &value);
+     bool getProperty(std::string key, bool &value);
+diff --git a/RetroFE/Source/Main.cpp b/RetroFE/Source/Main.cpp
+index d83f54f..9571d73 100755
+--- a/RetroFE/Source/Main.cpp
++++ b/RetroFE/Source/Main.cpp
+@@ -154,7 +154,7 @@ bool ImportConfiguration(Configuration *c)
+     }
+ 
+     /* Read current layout */
+-    std::string layoutConfPath = Utils::combinePath(configPath, "layout.conf");
++    std::string layoutConfPath = c->currentLayoutFile();
+     if(!c->importCurrentLayout(configPath, layoutConfPath))
+     {
+         Logger::write(Logger::ZONE_ERROR, "RetroFE", "Could not set layout from file \"" + layoutConfPath + "\"");
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index 1de4f5e..d0d2890 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -1553,8 +1553,7 @@ int MenuMode::launch( )
+ 								menu_screen_refresh(menuItem, prevItem, scroll, menu_confirmation, 1);
+ 
+ 								/// ----- Write new theme and restart RetroFe ----
+-								config->exportCurrentLayout(Utils::combinePath(Configuration::absolutePath, "layout.conf"),
+-										Utils::getFileName( (config->layouts_.at(indexChooseLayout)).first ));
++								config->saveCurrentLayout(Utils::getFileName( (config->layouts_.at(indexChooseLayout)).first ));
+ 								stop_menu_loop = 1;
+ 								returnCode = MENU_RETURN_EXIT;
+ 							}
