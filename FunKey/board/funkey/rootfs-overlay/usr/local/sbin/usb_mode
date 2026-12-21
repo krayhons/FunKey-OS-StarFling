@@ -9,6 +9,11 @@
 #   usb_mode set MODE      save MODE, then apply it in the background
 #   usb_mode apply         make the USB gadget match the chosen mode
 #
+# For testing over adb: while /mnt/starfling-dev/adb-return-s holds a number
+# of seconds, every switch to USB drive switches back to adb that long
+# afterwards, once the card is no longer lent to a computer. Then a test (or
+# a stray button press) that drops adb cannot leave the Nano out of reach.
+#
 # The gadget is set up once at boot by share (a few seconds late, off the
 # boot path) through "usb_mode apply", so switches and that first set-up
 # never run at the same time.
@@ -20,6 +25,8 @@ source /usr/local/lib/utils
 ADB_FLAG=/mnt/adb
 GADGET=/sys/kernel/config/usb_gadget/FunKey
 LOCK_DIR=/var/lock/usb_mode.lock
+ADB_RETURN_FILE=/mnt/starfling-dev/adb-return-s
+SHARE_POLL_S=5
 
 usage() {
     die 15 "Usage ${SELF} {get|set drive|set adb|apply}"
@@ -62,8 +69,24 @@ apply_once() {
 	    ;;
 	adb)
 	    adb stop
+	    schedule_adb_return
 	    ;;
     esac
+}
+
+# Testing aid (see the top): come back to adb after the set time, waiting
+# while the card is shared so it is never pulled from under a computer. In
+# its own session, so it outlives an adb shell or the menu that started it.
+schedule_adb_return() {
+    local secs
+    [ -f ${ADB_RETURN_FILE} ] || return 0
+    read -r secs < ${ADB_RETURN_FILE}
+    case "${secs}" in
+	''|*[!0-9]*) return 0 ;;
+    esac
+    setsid sh -c "sleep ${secs}
+	while share is_sharing >/dev/null 2>&1; do sleep ${SHARE_POLL_S}; done
+	[ -f ${ADB_FLAG} ] || exec usb_mode set adb" >/dev/null 2>&1 </dev/null &
 }
 
 # Only one apply at a time. One that finds another running leaves the work
@@ -87,6 +110,17 @@ close_inherited_fds() {
     for f in /proc/$$/fd/*; do
 	n=${f##*/}
 	[ "${n}" -gt 2 ] 2>/dev/null && eval "exec ${n}>&-"
+    done
+}
+
+# Up to START_WAIT_TENTHS for a background apply to take its lock. One with
+# nothing to do may come and go unseen; the wait then just runs out.
+START_WAIT_TENTHS=5
+wait_for_apply_start() {
+    local tenths=0
+    while [ ! -d ${LOCK_DIR} ] && [ ${tenths} -lt ${START_WAIT_TENTHS} ]; do
+	sleep 0.1
+	tenths=$((tenths + 1))
     done
 }
 
@@ -114,7 +148,11 @@ case "${1}" in
     set)
 	[ ${#} -eq 2 ] || usage
 	set_mode "${2}"
-	nice -n 10 "${0}" apply >/dev/null 2>&1 </dev/null &
+	# In its own session: started from an adb shell, the switch must not
+	# be killed with the session. setsid runs a moment after the fork, so
+	# wait (briefly) until the switch has taken its lock before returning.
+	setsid nice -n 10 "${0}" apply >/dev/null 2>&1 </dev/null &
+	wait_for_apply_start
 	;;
     apply)
 	close_inherited_fds
