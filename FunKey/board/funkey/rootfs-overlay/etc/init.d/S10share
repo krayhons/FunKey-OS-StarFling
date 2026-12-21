@@ -1,7 +1,5 @@
 #!/bin/sh
 
-THIS=$(basename $0)
-
 case "$1" in
     start)
 	if share init; then

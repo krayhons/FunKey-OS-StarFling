@@ -2,7 +2,7 @@
 
 #set -xv
 
-SELF=${SELF:-$(basename $0)}
+SELF=${SELF:-${0##*/}}
 
 source /usr/local/lib/utils
 

@@ -82,11 +82,27 @@ resize() {
 
 # Restore saved brightness
 echo "Restore saved brightness"
-brightness set $(brightness get) >/dev/null 2>&1
+source /usr/local/lib/bootenv
+bootenv_get brightness
+case "${BOOTENV_VALUE}" in
+    [0-9]|[1-9][0-9]|100)
+	# What "brightness set" does with a value that is already saved,
+	# without its three scripts and fw_printenv runs (~50 ms)
+	echo $(( (BOOTENV_VALUE + 10) / 10 )) > /sys/class/backlight/backlight/brightness
+	;;
+    *)
+	brightness set $(brightness get) >/dev/null 2>&1
+	;;
+esac
 bootmark "volume and brightness restored"
 
 # Start Assembly tests (blocking process)
-assembly_tests >/dev/null 2>&1
+# They do nothing unless the variable is 1; do not start them to find out
+if ! bootenv_get assembly_tests || [ "x${BOOTENV_VALUE}" = "x1" ]; then
+    bootenv_clear
+    assembly_tests >/dev/null 2>&1
+fi
+bootenv_clear
 bootmark "assembly_tests done"
 
 # Restart saved application/game if any

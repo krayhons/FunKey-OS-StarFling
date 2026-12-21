@@ -3,13 +3,14 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF=${SELF:-$(basename $0)}
+SELF=${SELF:-${0##*/}}
 LOCK_FILE=/var/lock/share.lock
 USB_GADGET_DELAY_S=3
 BACKING_STORE_WAIT_TENTHS=50
 ADB_NOTICE_S=4
 
 source /usr/local/lib/utils
+source /usr/local/lib/mounts
 source usb_gadget
 
 # The USB network interface file
@@ -63,8 +64,7 @@ ensure_dirs () {
 
 mount_share () {
 
-    mount | grep -q /dev/mmcblk0p4
-    if [ $? -ne 0 ]; then
+    if ! is_mounted /dev/mmcblk0p4; then
 
 	# Check if the FAT32 partition has been unmounted cleanly
 	fsck.fat -n /dev/mmcblk0p4 2>/dev/null | egrep -q "Dirty bit"
@@ -123,7 +123,7 @@ init_share () {
     if [ -f ${LOCK_FILE} ]; then
 	return 0
     fi
-    touch ${LOCK_FILE}
+    : > ${LOCK_FILE}
 
     # Initialize the USB gadget in the background, after the frontend or
     # game is up: only MOUNT USB and adb use it, and with adb it includes a
@@ -131,7 +131,9 @@ init_share () {
     # adb. Started right away, even at nice 19, it slowed the init scripts
     # after it (module loading and, with a cable in, USB enumeration run
     # in the kernel at normal priority), hence the delay (StarFling 1.3).
-    nice -n 19 sh -c "sleep ${USB_GADGET_DELAY_S}; source /usr/local/sbin/usb_gadget; init_usb_gadget" >/dev/null 2>&1 &
+    # usb_mode sets it up for the chosen mode, as it does when the USB MODE
+    # page changes it later.
+    nice -n 19 sh -c "sleep ${USB_GADGET_DELAY_S}; exec usb_mode apply" >/dev/null 2>&1 &
 
     # Mount the backing store partition locally
     mount_share
@@ -179,7 +181,7 @@ start_share () {
 	# adb replaces the USB drive while /mnt/adb exists; say so on screen,
 	# or MOUNT USB just appears to do nothing
 	if [ -f /mnt/adb ]; then
-	    notif set ${ADB_NOTICE_S} "^^^   USB DRIVE UNAVAILABLE:^       ADB IS ENABLED^^ DELETE /mnt/adb TO USE USB^^"
+	    notif set ${ADB_NOTICE_S} "^^^   USB DRIVE UNAVAILABLE:^       ADB IS ENABLED^^   SET USB MODE TO^       USB DRIVE^^"
 	fi
 	die 16 "USB sharing impossible, no USB drive function (is /mnt/adb set?)"
     fi
