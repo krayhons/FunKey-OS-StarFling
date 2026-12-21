@@ -9,6 +9,10 @@ source /usr/local/lib/bootmark
 bootmark_init
 bootmark "rcS start"
 
+# U-Boot variables for S01first_boot and .profile, read once
+source /usr/local/lib/bootenv
+bootenv_init
+
 # The SD card serves the whole boot. The kernel's default CFQ scheduler
 # idles between requests to keep each process's reads together, which
 # only delays the next reader here; deadline does not (StarFling 1.3).

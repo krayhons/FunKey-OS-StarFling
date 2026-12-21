@@ -3,13 +3,14 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF=${SELF:-$(basename $0)}
+SELF=${SELF:-${0##*/}}
 LOCK_FILE=/var/lock/share.lock
 USB_GADGET_DELAY_S=3
 BACKING_STORE_WAIT_TENTHS=50
 ADB_NOTICE_S=4
 
 source /usr/local/lib/utils
+source /usr/local/lib/mounts
 source usb_gadget
 
 # The USB network interface file
@@ -63,8 +64,7 @@ ensure_dirs () {
 
 mount_share () {
 
-    mount | grep -q /dev/mmcblk0p4
-    if [ $? -ne 0 ]; then
+    if ! is_mounted /dev/mmcblk0p4; then
 
 	# Check if the FAT32 partition has been unmounted cleanly
 	fsck.fat -n /dev/mmcblk0p4 2>/dev/null | egrep -q "Dirty bit"
@@ -123,7 +123,7 @@ init_share () {
     if [ -f ${LOCK_FILE} ]; then
 	return 0
     fi
-    touch ${LOCK_FILE}
+    : > ${LOCK_FILE}
 
     # Initialize the USB gadget in the background, after the frontend or
     # game is up: only MOUNT USB and adb use it, and with adb it includes a

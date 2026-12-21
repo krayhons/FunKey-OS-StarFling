@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 INSTANT_PLAY_FILE="/mnt/instant_play"
 RESUME_PLAY_FILE="/mnt/resume_play"
 LAST_OPK_FILE="/mnt/last_opk"
@@ -11,6 +11,7 @@ PID_PATH="/var/run/pid_path"
 REBOOTING_FILE="/run/rebooting"
 
 source /usr/local/lib/bootmark
+source /usr/local/lib/mounts
 
 usage() {
     >&2 echo "Usage: ${SELF} load"
@@ -30,7 +31,7 @@ load)
     fi
 
     # Umount any remaining OPK, if any
-    umount /opk >/dev/null 2>&1
+    is_mounted /opk && umount /opk >/dev/null 2>&1
 
     # Mount last OPK, if any
     if [ -r "${LAST_OPK_FILE}" ]; then
@@ -39,7 +40,7 @@ load)
     fi
 
     # Remove unnecessary files
-    rm -f "${RESUME_PLAY_FILE}"
+    [ -e "${RESUME_PLAY_FILE}" ] && rm -f "${RESUME_PLAY_FILE}"
 
     # Launch Previous Game if any
     if [ -f "${INSTANT_PLAY_FILE}" ]; then
