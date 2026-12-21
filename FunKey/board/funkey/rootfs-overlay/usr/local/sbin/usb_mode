@@ -78,6 +78,18 @@ apply() {
     return 0
 }
 
+# Close every descriptor but stdin, stdout and stderr. The menus run this
+# script with their own files open, the sound device among them; adbd,
+# started from here, would otherwise keep /dev/dsp open for good and leave
+# games and the menu without sound until a restart.
+close_inherited_fds() {
+    local f n
+    for f in /proc/$$/fd/*; do
+	n=${f##*/}
+	[ "${n}" -gt 2 ] 2>/dev/null && eval "exec ${n}>&-"
+    done
+}
+
 # Save the choice. The flag file is empty, so what has to reach the card is
 # its directory entry.
 set_mode() {
@@ -105,6 +117,7 @@ case "${1}" in
 	nice -n 10 "${0}" apply >/dev/null 2>&1 </dev/null &
 	;;
     apply)
+	close_inherited_fds
 	apply
 	;;
     *)
