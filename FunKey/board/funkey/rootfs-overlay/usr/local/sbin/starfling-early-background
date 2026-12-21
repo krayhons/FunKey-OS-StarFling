@@ -1,0 +1,20 @@
+#!/bin/sh
+
+# System setup that nothing on the way to the menu or a resumed game waits
+# for, started in the background from inittab once everything is mounted
+# (StarFling 1.3). It runs at nice 19, in the gaps where the boot waits for
+# the SD card; as separate inittab lines the same steps held rcS up.
+
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin
+
+# The log daemons first, at normal priority: they keep running
+nice -n -19 syslogd
+nice -n -19 klogd
+
+ln -sf /proc/self/fd /dev/fd
+ln -sf /proc/self/fd/0 /dev/stdin
+ln -sf /proc/self/fd/1 /dev/stdout
+ln -sf /proc/self/fd/2 /dev/stderr
+hostname -F /etc/hostname
+swapon -a
+cat /etc/issue > /dev/console

@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 PID_FILE="/var/run/funkey.pid"
 PID_PATH="/var/run/pid_path"
 

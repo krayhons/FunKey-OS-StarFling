@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 SYSTEM_BRIGHTNESS="/sys/class/backlight/backlight/brightness"
 DEFAULT_BRIGHTNESS_VALUE=50
 BRIGHTNESS_STEP=10

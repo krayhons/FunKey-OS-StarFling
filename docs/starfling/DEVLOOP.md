@@ -169,9 +169,28 @@ something has a file on `/` open for writing (the remount fails with
 the next `.fwu` or image overwrites them, so commit the change to the repo
 and rebuild before relying on it.
 
-The agent can do all of this itself once `adb devices` lists the device. It cannot
-press the power button or see the screen; you do the power cycles and the
-phone-video timing (see `PHASE-1-BOOT.md`, "Measurement levels").
+The agent can do all of this itself once `adb devices` lists the device,
+including pressing buttons and reading the screen (below). It cannot press
+the power button; you do the power cycles and the phone-video timing (see
+`PHASE-1-BOOT.md`, "Measurement levels").
+
+### Buttons and screen over adb
+
+| Task | Command |
+|---|---|
+| Press buttons | `tools/starfling/nano-keys.sh MENU w500 DOWN DOWN A` (names: A B X Y L R START MENU FN UP DOWN LEFT RIGHT; `wNNN` waits NNN ms) |
+| Save the screen as a PNG | `tools/starfling/nano-shot.py out.png` |
+
+`nano-keys.sh` writes `KEYPRESS KEY_<letter>` lines to fkgpiod's fifo
+(`/tmp/fkgpiod.fifo`), which reach the menu or game like real presses. FN
+combinations that run commands (volume, brightness) are not keys; call the
+command instead (`volume up`). Presses reach SDL programs only while one owns
+the console, so they do nothing during a restart. A sequence that drops adb
+(USB MODE to USB drive) can run unattended: push a script that writes to the
+fifo and start it with `nohup sh script &`.
+
+`nano-shot.py` reads `/dev/fb0`, which is the 240x240 panel image. Both are
+after plorpOS's `tools/nanokey.c` and `tools/nano-shot.py` (MIT).
 
 ## 6. Phase 0 hardware check (task 0.2)
 

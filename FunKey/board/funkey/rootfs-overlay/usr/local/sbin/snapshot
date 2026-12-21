@@ -19,7 +19,14 @@ touch "${LOCK_FILE}"
 
 # Increment name and save snapshot
 SNAPSHOT_EXT=PNG
-SNAPSHOT_DIR=/mnt/FunKey/snapshots
+# At the top of the card, where they are easy to find from a computer
+# (StarFling, after plorpOS). Screenshots in the old hidden folder move
+# here the first time.
+SNAPSHOT_DIR=/mnt/Screenshots
+OLD_SNAPSHOT_DIR=/mnt/FunKey/snapshots
+if [ ! -d "${SNAPSHOT_DIR}" -a -d "${OLD_SNAPSHOT_DIR}" ]; then
+    mv "${OLD_SNAPSHOT_DIR}" "${SNAPSHOT_DIR}"
+fi
 mkdir -p "${SNAPSHOT_DIR}"
 last=$(cd ${SNAPSHOT_DIR}; ls IMG_*.${SNAPSHOT_EXT} 2> /dev/null | tail -1 | sed 's/^IMG_0*\([0-9]\+\)\.'${SNAPSHOT_EXT}'$/\1/')
 let last=${last}+1

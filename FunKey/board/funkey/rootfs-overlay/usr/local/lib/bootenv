@@ -1,0 +1,37 @@
+#!/bin/sh
+
+# The U-Boot variables the boot path needs, read once (StarFling 1.3).
+#
+# Each fw_printenv is a fork, an exec and a 128 KB read and checksum, ~10 ms
+# on the boot path, and four were spent on three variables. rcS reads them
+# in one go into BOOTENV_FILE; the users below take them from there without
+# a fork. The copy is only good for the boot: .profile empties it once the
+# boot is through, and anyone who finds it empty asks fw_printenv as before.
+
+BOOTENV_FILE=/run/starfling-bootenv
+
+# Called once, by rcS
+bootenv_init() {
+    fw_printenv first_boot_ok assembly_tests brightness > "${BOOTENV_FILE}" 2>/dev/null
+}
+
+# Forget the copy; needed wherever a variable may change during the boot
+bootenv_clear() {
+    : > "${BOOTENV_FILE}"
+}
+
+# Set BOOTENV_VALUE to the variable's value, empty if it is not set. Fails
+# if there is no copy.
+bootenv_get() {
+    BOOTENV_VALUE=""
+    [ -s "${BOOTENV_FILE}" ] || return 1
+    local line
+    while read -r line; do
+	case "${line}" in
+	    "${1}="*)
+		BOOTENV_VALUE="${line#*=}"
+		;;
+	esac
+    done < "${BOOTENV_FILE}"
+    return 0
+}
