@@ -9,6 +9,12 @@ source /usr/local/lib/bootmark
 bootmark_init
 bootmark "rcS start"
 
+# StarFling boot logo, until the frontend or game draws. The kernel would
+# show its own only while its console is in front, which on this boot it
+# no longer is by the time the panel registers (~0.26 s, before rcS).
+BOOT_LOGO=/usr/share/starfling/boot-logo.rgb565
+[ -e /dev/fb0 ] && [ -f ${BOOT_LOGO} ] && cat ${BOOT_LOGO} > /dev/fb0
+
 # U-Boot variables for S01first_boot and .profile, read once
 source /usr/local/lib/bootenv
 bootenv_init

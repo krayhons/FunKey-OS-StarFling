@@ -21,3 +21,10 @@ ln -s /tmp ${TARGET_DIR}/etc/dropbear
 
 # Change dropbear init sequence
 mv ${TARGET_DIR}/etc/init.d/S50dropbear ${TARGET_DIR}/etc/init.d/S42dropbear
+
+# StarFling boot logo as a framebuffer image, drawn by rcS (see
+# tools/starfling/png-to-logo.py)
+mkdir -p ${TARGET_DIR}/usr/share/starfling
+python3 ${BR2_EXTERNAL_FUNKEY_PATH}/../tools/starfling/png-to-logo.py fb \
+    ${BR2_EXTERNAL_FUNKEY_PATH}/board/funkey/logo/starfling-logo.png \
+    ${TARGET_DIR}/usr/share/starfling/boot-logo.rgb565
