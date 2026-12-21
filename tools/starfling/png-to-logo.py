@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
-"""Turn a PNG into the plain PPM the kernel's boot logo is built from.
+"""Turn the boot logo PNG into what the boot draws it from.
 
-    tools/starfling/png-to-logo-ppm.py logo.png out.ppm
+    tools/starfling/png-to-logo.py ppm logo.png out.ppm
+    tools/starfling/png-to-logo.py fb logo.png out.raw
 
-The kernel's pnmtologo takes plain (P3) PPM with at most 224 colours for a
-clut224 logo, and the RG Nano's panel is 240x240. Both are checked here so
-a wrong image fails the build instead of drawing garbage. Reads 8-bit RGB
-or RGBA PNGs without interlacing, with no PIL. Run by the linux post-patch
-hook in FunKey/external.mk.
+ppm: the plain (P3) PPM the kernel's logo is built from (linux post-patch
+hook in FunKey/external.mk); pnmtologo takes at most 224 colours.
+fb: the panel's framebuffer image, 240x240 RGB565 little-endian, which rcS
+writes to /dev/fb0 (post-build.sh). The kernel draws its logo only while
+its console is in front, which on the fast boot it no longer is by the
+time the panel registers.
+
+The size and the colour limit are checked so a wrong image fails the build
+instead of drawing garbage. Reads 8-bit RGB or RGBA PNGs without
+interlacing, with no PIL.
 """
 import struct
 import sys
@@ -72,14 +78,7 @@ def read_png(path):
     return width, height, pixels
 
 
-def main(src, dst):
-    width, height, pixels = read_png(src)
-    if (width, height) != (WIDTH, HEIGHT):
-        sys.exit(f"{src}: {width}x{height}, the panel is {WIDTH}x{HEIGHT}")
-    colours = len(set(pixels))
-    if colours > MAX_COLOURS:
-        sys.exit(f"{src}: {colours} colours, a clut224 logo takes {MAX_COLOURS}")
-
+def write_ppm(dst, width, height, pixels):
     with open(dst, "w") as out:
         out.write(f"P3\n{width} {height}\n255\n")
         for y in range(height):
@@ -87,7 +86,29 @@ def main(src, dst):
             out.write(" ".join(f"{r} {g} {b}" for r, g, b in row) + "\n")
 
 
+def write_fb(dst, width, height, pixels):
+    raw = bytearray()
+    for r, g, b in pixels:
+        raw += struct.pack("<H", (r >> 3) << 11 | (g >> 2) << 5 | (b >> 3))
+    with open(dst, "wb") as out:
+        out.write(raw)
+
+
+WRITERS = {"ppm": write_ppm, "fb": write_fb}
+
+
+def main(kind, src, dst):
+    width, height, pixels = read_png(src)
+    if (width, height) != (WIDTH, HEIGHT):
+        sys.exit(f"{src}: {width}x{height}, the panel is {WIDTH}x{HEIGHT}")
+    colours = len(set(pixels))
+    if colours > MAX_COLOURS:
+        sys.exit(f"{src}: {colours} colours, a clut224 logo takes {MAX_COLOURS}")
+
+    WRITERS[kind](dst, width, height, pixels)
+
+
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4 or sys.argv[1] not in WRITERS:
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:])
