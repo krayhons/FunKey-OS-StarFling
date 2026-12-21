@@ -1,0 +1,140 @@
+gmenu2x: add a USB MODE page to the quick menu
+
+The same page as in RetroFE's copy of this menu: chooses what the USB-C
+port offers a computer, the card as a USB drive (MOUNT USB) or adb. Left
+and right switch at once through usb_mode.
+
+diff --git a/src/funkeymenu.cpp b/src/funkeymenu.cpp
+index 1636062..56f0666 100644
+--- a/src/funkeymenu.cpp
++++ b/src/funkeymenu.cpp
+@@ -146,6 +146,13 @@ int FunkeyMenu::savestate_slot = 0;
+ int usb_data_connected = 0;
+ int usb_sharing = 0;
+ 
++/* What the USB-C port offers a computer: adb while this file exists, the card
++ * as a USB drive otherwise. The USB MODE page changes it through usb_mode,
++ * which also switches the USB gadget at once. The same page is in RetroFE's
++ * copy of this menu. Read here without a fork. */
++#define USB_MODE_ADB_FILE           "/mnt/adb"
++static bool usb_mode_adb = false;
++
+ 
+ /// -------------- FUNCTIONS IMPLEMENTATION --------------
+ 
+@@ -570,6 +577,14 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);*/
+ 		break;
++	case MENU_TYPE_USB_MODE:
++		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB_MODE\n");
++		/// ------ Text ------
++		text_surface = render_menu_title("USB MODE", "USB模式", text_color);
++		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
++		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
++		break;
+ 	case MENU_TYPE_LAUNCHER:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_LAUNCHER\n");
+ 		/// ------ Text ------
+@@ -615,6 +630,8 @@ void FunkeyMenu::init_menu_zones(){
+ 	//add_menu_zone(MENU_TYPE_EXIT);
+ 	/// Init USB Menu
+ 	add_menu_zone(MENU_TYPE_USB);
++	/// Init USB Mode Menu
++	add_menu_zone(MENU_TYPE_USB_MODE);
+ 	/// Init Launcher Menu
+ 	add_menu_zone(MENU_TYPE_LAUNCHER);
+ 	/// Init Powerdown Menu
+@@ -622,6 +639,16 @@ void FunkeyMenu::init_menu_zones(){
+ }
+ 
+ 
++/* Left and right on the USB MODE page: saved and applied at once. usb_mode
++ * switches the gadget in the background (about 5 s for adb), so the menu does
++ * not wait. Unchanged if usb_mode fails. */
++void FunkeyMenu::toggle_usb_mode(){
++	const bool adb = !usb_mode_adb;
++	if(executeRawPath(adb?SHELL_CMD_USB_MODE_SET_ADB:SHELL_CMD_USB_MODE_SET_DRIVE)){
++		usb_mode_adb = adb;
++	}
++}
++
+ void FunkeyMenu::init_menu_system_values(){
+ 	FILE *fp;
+ 	char res[100];
+@@ -669,6 +696,7 @@ void FunkeyMenu::init_menu_system_values(){
+ 	}
+ 
+ 	/// ------- Get USB Value -------
++	usb_mode_adb = access(USB_MODE_ADB_FILE, F_OK) == 0;
+ 	usb_data_connected = executeRawPath(SHELL_CMD_SHARE_IS_USB_DATA_CONNECTED);
+ 	usb_sharing = executeRawPath(SHELL_CMD_SHARE_IS_SHARING);
+ 
+@@ -813,6 +841,13 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int prevItem, int scroll, uin
+ 			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
+ 			break;
+ 
++		case MENU_TYPE_USB_MODE:
++			text_surface = render_menu_info(usb_mode_adb?"< ADB >":"< USB DRIVE >", NULL, text_color);
++			text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++			text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
++			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
++			break;
++
+ 		case MENU_TYPE_USB:
+ 			/// ---- Write slot -----
+ 			sprintf(text_tmp, "%s USB", usb_sharing?"EJECT":"MOUNT");
+@@ -1087,6 +1122,11 @@ int FunkeyMenu::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++							toggle_usb_mode();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						/*else if(idx_menus[menuItem] == MENU_TYPE_LAUNCHER){
+ 							MENU_DEBUG_PRINTF("Theme previous\n");
+ 							
+@@ -1145,6 +1185,11 @@ int FunkeyMenu::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++							toggle_usb_mode();
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						/*else if(idx_menus[menuItem] == MENU_TYPE_LAUNCHER){
+ 							MENU_DEBUG_PRINTF("Theme previous\n");
+ 
+diff --git a/src/funkeymenu.h b/src/funkeymenu.h
+index 0c3ea2b..a3dd9ab 100644
+--- a/src/funkeymenu.h
++++ b/src/funkeymenu.h
+@@ -12,6 +12,7 @@ typedef enum{
+     MENU_TYPE_LOAD,
+     MENU_TYPE_ASPECT_RATIO,
+     MENU_TYPE_USB,
++    MENU_TYPE_USB_MODE,
+     MENU_TYPE_LAUNCHER,
+     MENU_TYPE_EXIT,
+     MENU_TYPE_POWERDOWN,
+@@ -51,6 +52,8 @@ typedef enum {ASPECT_RATIOS} ENUM_ASPECT_RATIOS_TYPES;
+ #define SHELL_CMD_SHARE_START               "share start"
+ #define SHELL_CMD_SHARE_STOP	            "share stop"
+ #define SHELL_CMD_SHARE_IS_SHARING          "share is_sharing"
++#define SHELL_CMD_USB_MODE_SET_DRIVE        "usb_mode set drive"
++#define SHELL_CMD_USB_MODE_SET_ADB          "usb_mode set adb"
+ #define SHELL_CMD_POWERDOWN                 "powerdown"
+ #define SHELL_CMD_POWERDOWN_HANDLE          "powerdown handle"
+ #define SHELL_CMD_FRONTEND_SET_GMENU2X      "frontend set gmenu2x"
+@@ -107,6 +110,7 @@ private:
+             uint16_t height, uint8_t percentage, uint16_t nb_bars);
+     static void add_menu_zone(ENUM_MENU_TYPE menu_type);
+     static void init_menu_zones();
++    static void toggle_usb_mode();
+     static void init_menu_system_values();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 
