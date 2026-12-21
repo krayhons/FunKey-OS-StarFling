@@ -1,0 +1,284 @@
+RetroFE: power off after a set idle time in the menus
+
+An AUTO POWER OFF page in the quick menu chooses 1, 2, 5, 10 or 30
+minutes or never (default 10), saved in
+/mnt/FunKey/auto_poweroff_minutes. RetroFE powers off as the power button
+would once no key has been pressed for that long. Games never count:
+RetroFE's loop does not run while one plays, and the time restarts on
+return from a game and from the quick menu. From plorpOS.
+
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index c2a0a66..1de4f5e 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -160,6 +160,17 @@ int usb_sharing = 0;
+ #define USB_MODE_ADB_FILE           "/mnt/adb"
+ static bool usb_mode_adb = false;
+ 
++/* Power off after this many minutes without a key press in the menus; 0 is
++ * never. Kept on the card as a number of minutes, written by the AUTO POWER
++ * OFF page. A missing or unknown value means the default. Games never count:
++ * RetroFE is not running its loop while one plays. */
++#define AUTO_POWEROFF_DIR               "/mnt/FunKey"
++#define AUTO_POWEROFF_FILE              AUTO_POWEROFF_DIR "/auto_poweroff_minutes"
++#define AUTO_POWEROFF_DEFAULT_MINUTES   10
++static const int auto_poweroff_choices[] = {1, 2, 5, 10, 30, 0};
++#define NB_AUTO_POWEROFF_CHOICES        ((int)(sizeof(auto_poweroff_choices)/sizeof(auto_poweroff_choices[0])))
++static int auto_poweroff_minutes = -1;  /* -1: not read yet */
++
+ 
+ /// -------------- FUNCTIONS IMPLEMENTATION --------------
+ 
+@@ -673,6 +684,14 @@ void MenuMode::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+ 		break;
++	case MENU_TYPE_AUTO_POWEROFF:
++		MENU_DEBUG_PRINTF("Init MENU_TYPE_AUTO_POWEROFF\n");
++		/// ------ Text ------
++		text_surface = render_menu_title("AUTO POWER OFF", "自动关机", text_color);
++		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 - padding_y_from_center_menu_zone*2;
++		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
++		break;
+ 	case MENU_TYPE_LAUNCHER:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_LAUNCHER\n");
+ 		/// ------ Text ------
+@@ -724,6 +743,8 @@ void MenuMode::init_menu_zones(){
+ 	add_menu_zone(MENU_TYPE_THEME);
+ 	/// Init Language Menu
+ 	add_menu_zone(MENU_TYPE_LANGUAGE);
++	/// Init Auto Power Off Menu
++	add_menu_zone(MENU_TYPE_AUTO_POWEROFF);
+ 	/// Init Launcher Menu
+ 	add_menu_zone(MENU_TYPE_LAUNCHER);
+ 	/// Init Powerdown Menu
+@@ -767,6 +788,72 @@ void MenuMode::toggle_menu_language(){
+ 	}
+ }
+ 
++static int read_auto_poweroff_minutes()
++{
++	FILE *f = fopen(AUTO_POWEROFF_FILE, "r");
++	if(!f){
++		return AUTO_POWEROFF_DEFAULT_MINUTES;
++	}
++	int minutes = -1;
++	const bool read = fscanf(f, "%d", &minutes) == 1;
++	fclose(f);
++	for(int i = 0; read && i < NB_AUTO_POWEROFF_CHOICES; i++){
++		if(auto_poweroff_choices[i] == minutes){
++			return minutes;
++		}
++	}
++	return AUTO_POWEROFF_DEFAULT_MINUTES;
++}
++
++/* Written to a new file and renamed over the old one, so a power loss leaves
++ * one of the two. Returns false, with nothing changed, if the card refuses. */
++static bool write_auto_poweroff_minutes(int minutes)
++{
++	const char *tmp = AUTO_POWEROFF_FILE ".new";
++	FILE *f = fopen(tmp, "w");
++	if(!f){
++		MENU_ERROR_PRINTF("ERROR creating %s: %s\n", tmp, strerror(errno));
++		return false;
++	}
++	const bool written = fprintf(f, "%d\n", minutes) > 0 && fflush(f) == 0 && fsync(fileno(f)) == 0;
++	if(fclose(f) != 0 || !written || rename(tmp, AUTO_POWEROFF_FILE) != 0){
++		MENU_ERROR_PRINTF("ERROR writing %s: %s\n", AUTO_POWEROFF_FILE, strerror(errno));
++		unlink(tmp);
++		return false;
++	}
++	int dir = open(AUTO_POWEROFF_DIR, O_RDONLY | O_DIRECTORY);
++	if(dir >= 0){
++		fsync(dir);
++		close(dir);
++	}
++	return true;
++}
++
++/* Read from the card the first time RetroFE asks, then kept */
++int MenuMode::autoPowerOffMinutes(){
++	if(auto_poweroff_minutes < 0){
++		auto_poweroff_minutes = read_auto_poweroff_minutes();
++	}
++	return auto_poweroff_minutes;
++}
++
++/* Left (dir -1) and right (+1) on the AUTO POWER OFF page: saved and applied
++ * at once. Unchanged if the card refuses. */
++void MenuMode::step_auto_poweroff(int dir){
++	const int current = autoPowerOffMinutes();
++	int i = 0;
++	while(i < NB_AUTO_POWEROFF_CHOICES && auto_poweroff_choices[i] != current){
++		i++;
++	}
++	if(i == NB_AUTO_POWEROFF_CHOICES){
++		i = 0;
++	}
++	const int next = auto_poweroff_choices[(i + NB_AUTO_POWEROFF_CHOICES + dir) % NB_AUTO_POWEROFF_CHOICES];
++	if(write_auto_poweroff_minutes(next)){
++		auto_poweroff_minutes = next;
++	}
++}
++
+ /* Left and right on the USB MODE page: saved and applied at once, like the
+  * language. usb_mode switches the gadget in the background (about 5 s for adb),
+  * so the menu does not wait. Unchanged if usb_mode fails. */
+@@ -1036,6 +1123,19 @@ void MenuMode::menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8
+ 			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
+ 			break;
+ 
++		case MENU_TYPE_AUTO_POWEROFF:
++			if(autoPowerOffMinutes()){
++				sprintf(text_tmp, "< %d MIN >", autoPowerOffMinutes());
++			}
++			else{
++				sprintf(text_tmp, "< NEVER >");
++			}
++			text_surface = render_menu_info(text_tmp, NULL, text_color);
++			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++			text_pos.y = virtual_hw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
++			SDL_BlitSurface(text_surface, NULL, virtual_hw_screen, &text_pos);
++			break;
++
+ 		case MENU_TYPE_LANGUAGE:
+ 			text_surface = render_language_choice(menu_show_cjk, text_color);
+ 			text_pos.x = (virtual_hw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+@@ -1129,6 +1229,7 @@ int MenuMode::launch( )
+ 
+ 	/// ------ The file may have changed over USB since the last time ------
+ 	apply_menu_language(read_menu_show_cjk());
++	auto_poweroff_minutes = read_auto_poweroff_minutes();
+ 
+ 	/// ------ Get System values -------
+ 	init_menu_system_values();
+@@ -1304,6 +1405,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_AUTO_POWEROFF){
++							step_auto_poweroff(-1);
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_r:
+@@ -1370,6 +1476,11 @@ int MenuMode::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
++						else if(idx_menus[menuItem] == MENU_TYPE_AUTO_POWEROFF){
++							step_auto_poweroff(1);
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
++						}
+ 						break;
+ 
+ 					case SDLK_a:
+diff --git a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+index 478dd48..454f868 100755
+--- a/RetroFE/Source/Menu/MenuMode.h
++++ b/RetroFE/Source/Menu/MenuMode.h
+@@ -15,6 +15,7 @@ typedef enum{
+     MENU_TYPE_USB_MODE,
+     MENU_TYPE_THEME,
+     MENU_TYPE_LANGUAGE,
++    MENU_TYPE_AUTO_POWEROFF,
+     MENU_TYPE_LAUNCHER,
+     MENU_TYPE_EXIT,
+     MENU_TYPE_POWERDOWN,
+@@ -71,6 +72,7 @@ public:
+     static void     end();
+     static int      launch( );
+     static void     stop( );
++    static int      autoPowerOffMinutes( );
+ 
+     /*static SDL_Surface * draw_screen;
+ 
+@@ -114,6 +116,7 @@ private:
+     static void apply_menu_language(bool show_cjk);
+     static void toggle_menu_language();
+     static void toggle_usb_mode();
++    static void step_auto_poweroff(int dir);
+     static void init_menu_system_values();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 
+diff --git a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
+index 2b12c39..ce2fa15 100755
+--- a/RetroFE/Source/RetroFE.cpp
++++ b/RetroFE/Source/RetroFE.cpp
+@@ -70,6 +70,32 @@
+ //#define GET_RUN_TIME_MS    (clock() / (CLOCKS_PER_SEC/1000))
+ #define GET_RUN_TIME_MS    (SDL_GetTicks())
+ 
++/* Auto power-off (StarFling): the last key press, return from a game or exit
++ * from the quick menu. Checked once a second; the setting is first read from
++ * the card well after boot, off the path to the first menu frame. */
++#define AUTO_POWEROFF_CHECK_MS      1000
++#define AUTO_POWEROFF_FIRST_READ_MS 10000
++static Uint32 last_activity_ms = 0;
++
++static void note_activity( )
++{
++    last_activity_ms = SDL_GetTicks( );
++}
++
++static bool auto_poweroff_due( )
++{
++    static Uint32 last_check_ms = 0;
++    const Uint32 now = SDL_GetTicks( );
++    if ( now < AUTO_POWEROFF_FIRST_READ_MS || now - last_check_ms < AUTO_POWEROFF_CHECK_MS )
++    {
++        return false;
++    }
++    last_check_ms = now;
++
++    const int minutes = MenuMode::autoPowerOffMinutes( );
++    return minutes > 0 && now - last_activity_ms >= (Uint32)minutes * 60 * 1000;
++}
++
+ //#define PERIOD_FORCE_REFRESH    1000 //ms
+ #define FPS 60 // TODO: set in conf file
+ 
+@@ -244,6 +270,7 @@ void RetroFE::launchExit( )
+     // Restore time settings
+     currentTime_ = static_cast<float>( GET_RUN_TIME_MS ) / 1000;
+     lastLaunchReturnTime_ = currentTime_;
++    note_activity( );
+ 
+ }
+ 
+@@ -1019,6 +1046,7 @@ void RetroFE::run( )
+             MenuMode::initOnce( config_ );
+             res = MenuMode::launch();
+             menuMode_ = false;
++            note_activity( );
+             forceRender(true);
+ 
+             /// Clear events
+@@ -1082,6 +1110,14 @@ void RetroFE::run( )
+         // Handle screen updates and attract mode
+         if ( running )
+         {
++            // Idle in the menus for the chosen time: power off as the power
++            // button would. Not while the splash screen is up.
++            if ( state == RETROFE_IDLE && !splashMode && auto_poweroff_due( ) )
++            {
++                Logger::write( Logger::ZONE_INFO, "RetroFE", "Auto power-off after idle time" );
++                quick_poweroff( );
++            }
++
+             // Handle FPS
+             lastTime = currentTime_;
+             currentTime_ = static_cast<float>( GET_RUN_TIME_MS ) / 1000;
+@@ -1234,6 +1270,7 @@ RetroFE::RETROFE_STATE RetroFE::processUserInput( Page *page )
+     SDL_Event e;
+     while ( SDL_PollEvent( &e ) )
+     {
++        note_activity( );
+         if ( e.type == SDL_QUIT  )
+         {
+             printf("How dare you interrupt me!\n");
