@@ -1,0 +1,468 @@
+picoarch: test-only speed and option log (bench)
+
+Off unless /tmp/picoarch-bench.conf exists ("<seconds> <unlimited 0|1>").
+Then picoarch skips the resume prompt (leaving the Instant Play save
+alone), optionally runs unthrottled with sound off, quits by itself after
+<seconds>, and appends a line a second plus a summary (fps, frames over
+budget, sound underruns, max/p99/p99.9 frame ms, CPU, memory) to
+/tmp/picoarch-bench.log. It also checks overrides/<core>.h against the
+options the core reports ("optcheck" lines). From plorpOS's picoarch
+fork (thwonp/picoarch 9920707, 35b4368), without its music-pacing counter.
+
+diff --git a/Makefile b/Makefile
+index 913cb07..9c55ade 100644
+--- a/Makefile
++++ b/Makefile
+@@ -138,7 +138,7 @@ ifeq ($(platform), trimui)
+ 	CFLAGS += -mcpu=arm926ej-s -mtune=arm926ej-s -fno-PIC -DCONTENT_DIR='"/mnt/SDCARD/Roms"'
+ 	LDFLAGS += -fno-PIC
+ else ifeq ($(platform), funkey-s)
+-	SOURCES += plat_funkey.c funkey/fk_menu.c funkey/fk_instant_play.c
++	SOURCES += plat_funkey.c funkey/fk_menu.c funkey/fk_instant_play.c bench.c
+ 	CFLAGS += -DCONTENT_DIR='"/mnt"' -DFUNKEY_S
+ 	LDFLAGS += -fPIC
+ 	LDFLAGS += -lSDL_image -lSDL_ttf # For fk_menu
+diff --git a/bench.c b/bench.c
+new file mode 100644
+index 0000000..aea7cfd
+--- /dev/null
++++ b/bench.c
+@@ -0,0 +1,268 @@
++#include <stdint.h>
++#include <stdio.h>
++#include <string.h>
++#include <time.h>
++#include "bench.h"
++#include "main.h"
++#include "options.h"
++#include "overrides.h"
++#include <unistd.h>
++#include "plat.h"
++
++/* Seconds left out of the summary: loading and the first frames. */
++#define WARMUP 5
++
++static bool on;
++static int secs, unlimited;
++static FILE *log_f;
++static uint64_t t0, sec_start, frame_start;
++static unsigned cpu_last;
++/* This second, then the run past WARMUP. */
++static unsigned n, over, under0;
++static uint64_t work_us, max_us;
++static unsigned run_n, run_over, run_secs;
++static uint64_t run_work_us, run_max_us, run_cpu;
++static long run_hwm, run_min_avail = -1;
++static unsigned run_under0;
++/* Frame times past WARMUP in 0.5 ms steps, for percentiles: the single worst
++ * frame mostly does not repeat run to run. */
++#define HIST_N 200
++static unsigned hist[HIST_N];
++
++/* The frame time in ms that fraction p of the run's frames are within. */
++static double pct_ms(double p)
++{
++	unsigned total = 0, want, sum = 0, i;
++
++	for (i = 0; i < HIST_N; i++)
++		total += hist[i];
++	want = (unsigned)(total * p);
++	for (i = 0; i < HIST_N; i++)
++		if ((sum += hist[i]) >= want && sum)
++			return (i + 1) / 2.0;
++	return HIST_N / 2.0;
++}
++
++static uint64_t clock_us(clockid_t c)
++{
++	struct timespec ts;
++
++	clock_gettime(c, &ts);
++	return (uint64_t)ts.tv_sec * 1000000 + ts.tv_nsec / 1000;
++}
++
++/* Wall time. A frame's time is honest only with nothing blocking in it:
++ * unlimited. With game sound on it includes the wait for room in the audio
++ * buffer, which paces the game. (Process CPU
++ * time is no help: this kernel counts it in scheduler ticks.) */
++static uint64_t now_us(void) { return clock_us(CLOCK_MONOTONIC); }
++
++/* A "<key>: <n> kB" line of a /proc file, or -1. */
++static long proc_kb(const char *path, const char *key)
++{
++	char line[128];
++	size_t k = strlen(key);
++	long v = -1;
++	FILE *f = fopen(path, "r");
++
++	if (!f) return -1;
++	while (fgets(line, sizeof line, f))
++		if (!strncmp(line, key, k) && line[k] == ':') {
++			sscanf(line + k + 1, "%ld", &v);
++			break;
++		}
++	fclose(f);
++	return v;
++}
++
++bool bench_init(const char *core, const char *rom)
++{
++	FILE *f = fopen(BENCH_CONF, "r");
++
++	if (!f) return false;
++	if (fscanf(f, "%d %d", &secs, &unlimited) != 2 || secs <= 0) {
++		fclose(f);
++		return false;
++	}
++	fclose(f);
++	if (!(log_f = fopen(BENCH_LOG, "a"))) return false;
++	on = true;
++	if (unlimited) {
++		limit_frames = 0;
++		enable_audio = 0;
++	}
++	fprintf(log_f, "run core=%s rom=%s secs=%d unlimited=%d frame_us=%d\n",
++	        core, rom, secs, unlimited, plat_bench_frame_us());
++	fprintf(log_f, "t frames over under max_ms avg_ms cpu rss hwm avail\n");
++	t0 = sec_start = now_us();
++	cpu_last = plat_cpu_ticks();
++	under0 = plat_bench_underruns;
++	return true;
++}
++
++bool bench_on(void) { return on; }
++
++void bench_frame_start(void)
++{
++	if (on) frame_start = now_us();
++}
++
++static void second_done(uint64_t t)
++{
++	unsigned cpu = plat_cpu_ticks();
++	unsigned s = (unsigned)((t - t0) / 1000000);
++	unsigned under = plat_bench_underruns - under0;
++	long rss = proc_kb("/proc/self/status", "VmRSS");
++	long hwm = proc_kb("/proc/self/status", "VmHWM");
++	long avail = proc_kb("/proc/meminfo", "MemAvailable");
++	double el = (t - sec_start) / 1e6;
++
++	fprintf(log_f, "%u %u %u %u %.1f %.2f %.0f %ld %ld %ld\n", s, n, over, under,
++	        max_us / 1000.0, n ? work_us / 1000.0 / n : 0, (cpu - cpu_last) / el, rss, hwm, avail);
++	if (s > WARMUP) {
++		if (!run_secs)
++			run_under0 = under0;
++		run_secs++;
++		run_n += n;
++		run_over += over;
++		run_work_us += work_us;
++		run_cpu += cpu - cpu_last;
++		if (max_us > run_max_us) run_max_us = max_us;
++		if (hwm > run_hwm) run_hwm = hwm;
++		if (avail >= 0 && (run_min_avail < 0 || avail < run_min_avail)) run_min_avail = avail;
++	}
++	cpu_last = cpu;
++	under0 = plat_bench_underruns;
++	n = over = 0;
++	work_us = max_us = 0;
++	sec_start = t;
++
++	if ((int)s >= secs) {
++		fprintf(log_f, "summary secs=%u fps=%.2f over=%u under=%u max_ms=%.1f "
++		        "p99_ms=%.1f p999_ms=%.1f avg_ms=%.2f cpu=%.1f hwm=%ld min_avail=%ld\n",
++		        run_secs, run_secs ? (double)run_n / run_secs : 0, run_over,
++		        plat_bench_underruns - run_under0,
++		        run_max_us / 1000.0, pct_ms(0.99), pct_ms(0.999),
++		        run_n ? run_work_us / 1000.0 / run_n : 0,
++		        run_secs ? (double)run_cpu / run_secs : 0, run_hwm, run_min_avail);
++		fclose(log_f);
++		log_f = NULL;
++		on = false;
++		should_quit = 1;
++	}
++}
++
++void bench_frame_end(void)
++{
++	uint64_t t, d;
++
++	if (!on) return;
++	t = now_us();
++	d = t - frame_start;
++	n++;
++	work_us += d;
++	if (d > max_us) max_us = d;
++	if (d > (uint64_t)plat_bench_frame_us()) over++;
++	if (t - t0 > (WARMUP + 1) * 1000000ull)
++		hist[d / 500 < HIST_N ? d / 500 : HIST_N - 1]++;
++	if (t - sec_start >= 1000000)
++		second_done(t);
++}
++
++/* ------------------------------------------------------------ option check */
++
++static FILE *check_open(const struct core_override **ov)
++{
++	FILE *f;
++
++	if (access(BENCH_CONF, R_OK) != 0 || !(*ov = get_overrides()) || !(*ov)->options)
++		return NULL;
++	if ((f = fopen(BENCH_LOG, "a")))
++		fprintf(f, "optcheck core=%s\n", core_name);
++	return f;
++}
++
++static void check_done(FILE *f, int n, int bad)
++{
++	fprintf(f, "optcheck %d overrides, %d problems\n", n, bad);
++	fclose(f);
++}
++
++void bench_check_options(const struct retro_core_option_definition *defs)
++{
++	const struct core_override *ov;
++	const struct core_override_option *o;
++	FILE *f = check_open(&ov);
++	int n = 0, bad = 0, i, j, nv;
++
++	if (!f) return;
++	for (o = ov->options; o->key; o++, n++) {
++		const struct retro_core_option_definition *d = NULL;
++		bool dflt = !o->default_value;
++
++		for (i = 0; defs[i].key; i++)
++			if (!strcmp(defs[i].key, o->key)) d = &defs[i];
++		if (!d) {
++			fprintf(f, "optcheck %s: no such option in the core\n", o->key), bad++;
++			continue;
++		}
++		for (nv = 0; d->values[nv].value; nv++)
++			if (o->default_value && !strcmp(o->default_value, d->values[nv].value)) dflt = true;
++		for (j = 0; j < RETRO_NUM_CORE_OPTION_VALUES_MAX; j++) {
++			if (!o->options[j].value) continue;
++			if (j >= nv)
++				fprintf(f, "optcheck %s: value %d \"%s\" past the core's %d\n",
++				        o->key, j, o->options[j].value, nv), bad++;
++			else if (strcmp(o->options[j].value, d->values[j].value))
++				fprintf(f, "optcheck %s: value %d is \"%s\" in the core, \"%s\" here\n",
++				        o->key, j, d->values[j].value, o->options[j].value), bad++;
++		}
++		if (!dflt)
++			fprintf(f, "optcheck %s: default \"%s\" is not a value\n", o->key, o->default_value), bad++;
++	}
++	check_done(f, n, bad);
++}
++
++void bench_check_variables(const struct retro_variable *vars)
++{
++	const struct core_override *ov;
++	const struct core_override_option *o;
++	FILE *f = check_open(&ov);
++	int n = 0, bad = 0, i;
++
++	if (!f) return;
++	for (o = ov->options; o->key; o++, n++) {
++		const struct retro_variable *v = NULL;
++		const char *core_vals, *our_vals, *dv;
++		size_t k;
++
++		for (i = 0; vars[i].key; i++)
++			if (!strcmp(vars[i].key, o->key)) v = &vars[i];
++		if (!v) {
++			fprintf(f, "optcheck %s: no such option in the core\n", o->key), bad++;
++			continue;
++		}
++		/* "Description; a|b|c": the values are what follows "; ". */
++		core_vals = strstr(v->value, "; ");
++		core_vals = core_vals ? core_vals + 2 : v->value;
++		if (o->retro_var_value) {
++			our_vals = strstr(o->retro_var_value, "; ");
++			our_vals = our_vals ? our_vals + 2 : o->retro_var_value;
++			if (strcmp(core_vals, our_vals))
++				fprintf(f, "optcheck %s: values are \"%s\" in the core, \"%s\" here\n",
++				        o->key, core_vals, our_vals), bad++;
++		} else {
++			our_vals = core_vals;
++		}
++		if ((dv = o->default_value)) {
++			const char *p = our_vals;
++
++			k = strlen(dv);
++			while (p && !(!strncmp(p, dv, k) && (p[k] == '|' || !p[k])))
++				if ((p = strchr(p, '|'))) p++;
++			if (!p)
++				fprintf(f, "optcheck %s: default \"%s\" is not a value\n", o->key, dv), bad++;
++		}
++	}
++	check_done(f, n, bad);
++}
+diff --git a/bench.h b/bench.h
+new file mode 100644
+index 0000000..d49679a
+--- /dev/null
++++ b/bench.h
+@@ -0,0 +1,31 @@
++#ifndef BENCH_H
++#define BENCH_H
++#include <stdbool.h>
++
++/* Test-only speed and memory log for A/B core checks. Off unless BENCH_CONF
++ * exists. From plorpOS's picoarch fork (github.com/thwonp/picoarch, commits
++ * 9920707 and 35b4368), without its music-pacing counter. The launcher, not adb, starts PicoArch, so the
++ * switches live in a file rather than the environment. One line:
++ *     <seconds> <unlimited 0|1>
++ * PicoArch then quits by itself after <seconds>, and with unlimited set runs
++ * as fast as it can with no frameskip (the fast-forward path without its
++ * frameskip, which would hide the core's real speed). Each run appends a
++ * header, a line a second and a summary to BENCH_LOG. */
++#define BENCH_CONF "/tmp/picoarch-bench.conf"
++#define BENCH_LOG  "/tmp/picoarch-bench.log"
++
++/* Read BENCH_CONF; true when benching. Before the first frame. */
++bool bench_init(const char *core, const char *rom);
++bool bench_on(void);
++/* Each override in overrides/<core>.h against the options the core gives,
++ * as "optcheck" lines in BENCH_LOG: an override replaces the core's values by
++ * position, so a value upstream added or moved silently breaks the option. */
++struct retro_core_option_definition;
++struct retro_variable;
++void bench_check_options(const struct retro_core_option_definition *defs);
++void bench_check_variables(const struct retro_variable *vars);
++/* Around core_run_frame, every frame. */
++void bench_frame_start(void);
++void bench_frame_end(void);
++
++#endif
+diff --git a/funkey/fk_instant_play.c b/funkey/fk_instant_play.c
+index 261821b..4ee9c50 100644
+--- a/funkey/fk_instant_play.c
++++ b/funkey/fk_instant_play.c
+@@ -30,6 +30,7 @@
+ 
+ #include <stdio.h>
+ #include <unistd.h>
++#include "bench.h"
+ #include "fk_menu.h"
+ #include "fk_instant_play.h"
+ #include "core.h"
+@@ -144,6 +145,13 @@ void FK_Resume(void)
+ {
+     char autosave_path[MAX_PATH];
+ 
++    /* A bench run starts the game from boot every time and leaves the
++     * Instant Play save where it is */
++    if (bench_on()) {
++        instant_play = false;
++        return;
++    }
++
+     state_file_name(autosave_path, MAX_PATH, AUTOSAVE_SLOT);
+     if (access(autosave_path, F_OK) == 0) {
+         if (instant_play) {
+diff --git a/main.c b/main.c
+index 06862ca..aeb14e4 100644
+--- a/main.c
++++ b/main.c
+@@ -10,6 +10,9 @@
+ #include "libpicofe/input.h"
+ #include "main.h"
+ #include "menu.h"
++#ifdef FUNKEY_S
++#include "bench.h"
++#endif
+ #include "overrides.h"
+ #include "plat.h"
+ #include "util.h"
+@@ -756,6 +759,7 @@ int main(int argc, char **argv) {
+ 	}
+ 
+ #ifdef FUNKEY_S
++	bench_init(core_path, content_path);
+ 	FK_InitMenu();
+ 	FK_Resume();
+ 	FK_InitInstantPlay(argc, argv);
+@@ -764,7 +768,13 @@ int main(int argc, char **argv) {
+ 	do {
+ 		count_fps();
+ 		adjust_audio();
++#ifdef FUNKEY_S
++		bench_frame_start();
+ 		core_run_frame();
++		bench_frame_end();
++#else
++		core_run_frame();
++#endif
+ 		perform_emu_action();
+ #ifdef FUNKEY_S
+ 		if (should_suspend) {
+diff --git a/options.c b/options.c
+index 834d344..4e033f1 100644
+--- a/options.c
++++ b/options.c
+@@ -6,6 +6,9 @@
+ #include "overrides.h"
+ #include "util.h"
+ #include "scale.h"
++#ifdef FUNKEY_S
++#include "bench.h"
++#endif
+ 
+ int show_fps;
+ int show_cpu;
+@@ -64,6 +67,9 @@ static const struct core_override_option *get_option_override(const char *key) {
+ void options_init(const struct retro_core_option_definition *defs) {
+ 	size_t i;
+ 
++#ifdef FUNKEY_S
++	bench_check_options(defs);
++#endif
+ 	for (i = 0; defs[i].key; i++)
+  		;
+ 
+@@ -182,6 +188,9 @@ void options_init(const struct retro_core_option_definition *defs) {
+ void options_init_variables(const struct retro_variable *vars) {
+ 	size_t i;
+ 
++#ifdef FUNKEY_S
++	bench_check_variables(vars);
++#endif
+ 	for (i = 0; vars[i].key; i++)
+ 		;
+ 
+diff --git a/plat.h b/plat.h
+index 52e7652..ee98ad8 100644
+--- a/plat.h
++++ b/plat.h
+@@ -24,6 +24,9 @@ void plat_video_flip(void);
+ void plat_video_close(void);
+ 
+ unsigned plat_cpu_ticks(void);
++/* For bench.c: sound callbacks the buffer ran dry in, and the frame budget */
++extern unsigned plat_bench_underruns;
++int plat_bench_frame_us(void);
+ 
+ int plat_sound_occupancy(void);
+ extern void (*plat_sound_write)(const struct audio_frame *data, int frames);
+diff --git a/plat_sdl.c b/plat_sdl.c
+index 64d3fba..813f733 100644
+--- a/plat_sdl.c
++++ b/plat_sdl.c
+@@ -38,6 +38,9 @@ static unsigned msg_expire = 0;
+ 
+ static bool frame_dirty = false;
+ static int frame_time = 1000000 / 60;
++unsigned plat_bench_underruns;
++
++int plat_bench_frame_us(void) { return frame_time; }
+ 
+ static uint64_t plat_get_ticks_us_u64(void) {
+ 	uint64_t ret;
+@@ -339,6 +342,8 @@ static void plat_sound_callback(void *unused, uint8_t *stream, int len)
+ 		if (audio.buf_r >= audio.buf_len) audio.buf_r = 0;
+ 	}
+ 
++	if (len > 0)
++		plat_bench_underruns++;
+ 	while(len > 0) {
+ 		*p++ = 0;
+ 		--len;
