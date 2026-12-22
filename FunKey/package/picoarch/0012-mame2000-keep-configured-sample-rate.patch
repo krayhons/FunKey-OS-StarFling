@@ -1,0 +1,42 @@
+picoarch: keep mame2000's configured sound rate
+
+mame2000 mixes games with a single FM chip at that chip's rate, 55930 Hz for
+the YM2151, whatever the option says. That is 2.5 times the work of 22050 Hz,
+and picoarch resamples it down again. From plorpOS's picoarch fork
+(thwonp/picoarch ad18b6a). Stereo is off by default, as before.
+
+diff --git a/overrides/mame2000.h b/overrides/mame2000.h
+index 84130f9..a10fe07 100644
+--- a/overrides/mame2000.h
++++ b/overrides/mame2000.h
+@@ -35,6 +35,7 @@ static const struct core_override_option mame2000_core_option_overrides[] = {
+ 	},
+ 	{
+ 		.key = "mame2000-stereo",
++		.default_value = "disabled",
+ 		.retro_var_value = "Stereo (Restart); disabled|enabled"
+ 	},
+ 	{ NULL }
+diff --git a/patches/mame2000/0005-keep-configured-sample-rate.patch b/patches/mame2000/0005-keep-configured-sample-rate.patch
+new file mode 100644
+index 0000000..30c1d72
+--- /dev/null
++++ b/patches/mame2000/0005-keep-configured-sample-rate.patch
+@@ -0,0 +1,17 @@
++--- a/src/mame.c	2026-10-09 22:26:54.258630255 -0400
+++++ b/src/mame.c	2026-10-09 22:27:03.704842376 -0400
++@@ -207,11 +207,9 @@
++ 	 * is then only a hint for the games where this can't apply (no
++ 	 * fixed-rate source, more than one distinct fixed rate, or a
++ 	 * source whose rate is decided at runtime). */
++-	{
++-		int fixed_rate = game_fixed_output_rate();
++-		if (fixed_rate > 0)
++-			Machine->sample_rate = fixed_rate;
++-	}
+++	/* StarFling: keep the configured rate. Mixing every source at
+++	 * e.g. the YM2151's ~55.9 kHz costs a single Cortex-A7 ~2.5x the audio
+++	 * work per frame, and picoarch resamples it down again anyway. */
++ 
++ 	/* get orientation right */
++ 	Machine->orientation = gamedrv->flags & ORIENTATION_MASK;
