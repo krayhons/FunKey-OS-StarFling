@@ -1,0 +1,19 @@
+picoarch: build fceumm without HD texture packs
+
+They are no use on a 240x240 screen, and their hooks in the picture code
+cost speed. From plorpOS's picoarch fork (thwonp/picoarch 1ca03c9).
+
+diff --git a/Makefile b/Makefile
+index 6537f16..1659ac6 100644
+--- a/Makefile
++++ b/Makefile
+@@ -63,6 +63,9 @@ fbalpha2012_TYPES = zip
+ 
+ fceumm_REPO = https://github.com/libretro/libretro-fceumm
+ fceumm_MAKEFILE = Makefile.libretro
++# StarFling: HD texture packs are no use on a 240x240 screen, and their hooks
++# in the picture code cost about 3% speed (measured by plorpOS).
++fceumm_FLAGS = HAVE_HDPACK=0
+ fceumm_TYPES = fds,nes,unf,unif
+ 
+ fmsx_REPO = https://github.com/libretro/fmsx-libretro

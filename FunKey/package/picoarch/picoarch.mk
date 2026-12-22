@@ -4,7 +4,7 @@
 #
 ################################################################################
 
-PICOARCH_VERSION = HEAD
+PICOARCH_VERSION = 0fe4612edb5ff6fcb4c7c8760289f60a94fb85da
 PICOARCH_SITE_METHOD = git
 PICOARCH_SITE = https://github.com/DrUm78/picoarch.git
 PICOARCH_LICENSE = GPL-2+, LGPL-2.1+, MAME
@@ -20,7 +20,7 @@ PICOARCH_CFLAGS += -DFUNKEY_S -Ofast -DNDEBUG  -D_LARGEFILE_SOURCE -D_LARGEFILE6
 PICOARCH_CFLAGS += -Wall -fdata-sections -ffunction-sections -flto
 PICOARCH_CFLAGS += -I./ -I./libretro-common/include/
 
-PICOARCH_GIT_REVISION ?= $(shell cut -c1-7 "$(@D)/../../../../download/picoarch/git/.git/FETCH_HEAD")
+PICOARCH_GIT_REVISION ?= $(shell echo $(PICOARCH_VERSION) | cut -c1-7)
 PICOARCH_CFLAGS += -DREVISION=\"$(PICOARCH_GIT_REVISION)\"
 
 PICOARCH_LIBS += $(PICOARCH_SDL_LIBS)
@@ -53,11 +53,41 @@ PICOARCH_CORES = \
 	mednafen_lynx \
 	mednafen_ngp \
 	mednafen_pce_fast \
+	mednafen_supergrafx \
 	mednafen_wswan \
 	pcsx_rearmed \
 	picodrive \
 	pokemini \
 	snes9x2005
+
+# The commit each core is built at. picoarch clones a core's newest commit
+# otherwise, so two builds of the same StarFling commit could hold different
+# emulators, and no before/after comparison or bug report could name what it
+# ran. To update a core, change its line here, in a commit of its own, and
+# test it on the console. picoarch patch 0010 fetches exactly this commit.
+PICOARCH_CORE_REVISIONS = \
+	fake-08_REVISION=814991a2571ad3970e386cef48f3b148aa1c27b9 \
+	fbalpha2012_REVISION=0ce31536bef3162fe7e69ff5f555334ec4913cef \
+	fceumm_REVISION=fb919fb6fa881aaa6279b765d480220579e5c606 \
+	gambatte_REVISION=c29be25df4e65241cb91830f138e2ef93a4cbdbd \
+	gpsp_REVISION=6d362f608b1ea758062c8a0720f921946229ecf6 \
+	mame2000_REVISION=181b42e5da0d2f0c7a2e59244f23633ed594de2e \
+	mednafen_lynx_REVISION=fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed \
+	mednafen_ngp_REVISION=a50d5ac288a81f2104ddf43195a4efdd15c72227 \
+	mednafen_pce_fast_REVISION=2e08e70fdb558ad865b738d48ffab5b03c4716e7 \
+	mednafen_supergrafx_REVISION=9c11dcd213a79d57d2c86313971631af801f2cdc \
+	mednafen_wswan_REVISION=4b01295838ea89e3f1355bbe4cb5cf98aa6108cd \
+	pcsx_rearmed_REVISION=e18c57469424764a191275868fa292da5899cb42 \
+	picodrive_REVISION=dbdec263599e9aed2a845899ee7e2c32ee74ef0c \
+	pokemini_REVISION=132111b76343559860532a1ccc094f93f1ed5650 \
+	snes9x2005_REVISION=a79dfe9047e7fec58808aefe48ad2bf499c7af11
+
+# A core without a revision would silently go back to its newest commit.
+PICOARCH_UNPINNED_CORES = $(foreach c,$(PICOARCH_CORES),$(if \
+	$(filter $(c)_REVISION=%,$(PICOARCH_CORE_REVISIONS)),,$(c)))
+ifneq ($(strip $(PICOARCH_UNPINNED_CORES)),)
+$(error picoarch: no revision for core(s) $(PICOARCH_UNPINNED_CORES))
+endif
 
 # picoarch carries two patches per core: 1000-trimui-build.patch, which adds a
 # trimui branch to the core's own Makefile, and an optional 0001-* tweak
@@ -65,21 +95,11 @@ PICOARCH_CORES = \
 # unix-armv7-hardfloat-neon, so the trimui ones are inert here and matter only
 # in that they apply.
 #
-# The 0001-* tweaks are where upstream drift lands, because they touch code
-# that changes. Two of them no longer apply: gambatte's adds an extra LCD
-# ghosting mode, mednafen_pce_fast's adds a frameskip interval, and each fails
-# a hunk against its upstream's current master. picoarch clones cores
-# unpinned, so this is not a state anything here chose and not one that will
-# stay fixed by itself.
-#
-# Drop those two rather than pin the cores to whatever commit last accepted
-# them. What is lost is one optional quality knob in each of two emulators;
-# what pinning would cost is freezing two cores at an old commit, missing
-# every upstream fix since, to keep them. Both patches are worth restoring if
-# they turn out to matter on this hardware -- they are performance options and
-# this is slow hardware -- but rebased rather than pinned to.
+# One of the 0001-* tweaks does not apply to the pinned commits:
+# mednafen_pce_fast's, which adds a frameskip interval. Drop it rather than pin
+# the core to an older commit. It is one optional knob; to restore it, rebase
+# it. gambatte's is refreshed by picoarch patch 0011.
 define PICOARCH_DROP_STALE_CORE_PATCHES
-	rm -f $(@D)/patches/gambatte/0001-ghosting-fastest.patch
 	rm -f $(@D)/patches/mednafen_pce_fast/0001-frameskip-interval.patch
 endef
 PICOARCH_POST_EXTRACT_HOOKS += PICOARCH_DROP_STALE_CORE_PATCHES
@@ -146,6 +166,7 @@ define PICOARCH_BUILD_CMDS
 	(cd $(@D); \
 	make cores -j$(PARALLEL_JOBS) platform=funkey-s \
 	CORES='$(PICOARCH_CORES)' \
+	$(PICOARCH_CORE_REVISIONS) \
 	PROCS=-j1 \
 	CROSS_COMPILE=$(TARGET_CROSS) \
 	CC=$(TARGET_CROSS)gcc \

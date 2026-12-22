@@ -1,0 +1,817 @@
+picoarch: make the in-game option lists match the cores
+
+fake-08's and mednafen_lynx's lists had no end marker, so picoarch read on
+into the next core's list. Other lists named options or values the cores no
+longer have; values are matched by position, so gpsp's color correction and
+frame blending did the opposite of what the menu said, and many gambatte
+palettes had another palette's name. gambatte's "fastest" ghosting patch is
+refreshed so that it applies again. From plorpOS's picoarch fork
+(thwonp/picoarch), plus one pcsx_rearmed option.
+
+diff --git a/overrides/fake-08.h b/overrides/fake-08.h
+index ebaa0db..c893306 100644
+--- a/overrides/fake-08.h
++++ b/overrides/fake-08.h
+@@ -21,6 +21,7 @@ static const struct core_override_option fake08_core_option_overrides[] = {
+ 		.key = "fake08_crop_v_bottom",
+ 		.desc = "Crop Vert. Bottom"
+ 	},
++	{ NULL }
+ };
+ 
+ 
+diff --git a/overrides/fbalpha2012.h b/overrides/fbalpha2012.h
+index f039ce1..7a91e3c 100644
+--- a/overrides/fbalpha2012.h
++++ b/overrides/fbalpha2012.h
+@@ -17,7 +17,7 @@ static const struct core_override_option fbalpha2012_core_option_overrides[] = {
+ 		.key = "fbneo-interval",
+ 		.info = "The maximum number of frames that can be skipped before a new frame is rendered.",
+ 		.default_value = "2",
+-		.retro_var_value = "FS Interval; 1|2|3|4|5|6|7|8|9",
++		.retro_var_value = "FS Interval; 0|1|2|3|4|5|6|7|8|9",
+ 	},
+ 	{
+ 		.key = "fbneo-allow-depth-32",
+@@ -31,16 +31,11 @@ static const struct core_override_option fbalpha2012_core_option_overrides[] = {
+ 	},
+ 	{
+ 		.key = "fbneo-sample-interpolation",
+-		.retro_var_value = "Sample Interp.; 4-point|2-point|disabled"
++		.retro_var_value = "Sample Interp.; 4-point 3rd order|2-point 1st order|disabled"
+ 	},
+ 	{
+ 		.key = "fbneo-fm-interpolation",
+-		.retro_var_value = "FM Interpolation; 4-point|disabled"
+-	},
+-	{
+-		.key = "fbneo-cyclone",
+-		.info = "Requires restart. Changes savestate format. Use at your own risk.",
+-		.retro_var_value = "Cyclone; disabled|enabled"
++		.retro_var_value = "FM Interpolation; 4-point 3rd order|disabled"
+ 	},
+ 	{
+ 		.key = "fbneo-neogeo-mode",
+diff --git a/overrides/gambatte.h b/overrides/gambatte.h
+index 8f77043..78af3c1 100644
+--- a/overrides/gambatte.h
++++ b/overrides/gambatte.h
+@@ -11,17 +11,16 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 		.info = "Selects palette used when 'GB Colorization' is set to 'Internal.'",
+ 		.options = {
+ 			[50] = { "Special 4 (TI-83 Legacy)", "Special 4" },
+-			[51] = { "TWB64 Pack 1",             "TWB64 1" },
+-			[52] = { "TWB64 Pack 2",             "TWB64 2" },
+-			[53] = { "TWB64 Pack 3",             "TWB64 3" },
+-			[54] = { "PixelShift Pack 1",        "PixelShift" },
++			[51] = { "TWB64 - Pack 1",          "TWB64 1" },
++			[52] = { "TWB64 - Pack 2",          "TWB64 2" },
++			[53] = { "TWB64 - Pack 3",          "TWB64 3" },
++			[54] = { "PixelShift - Pack 1",     "PixelShift" },
+ 		}
+ 	},
+ 	{
+ 		.key = "gambatte_gb_palette_twb64_1",
+ 		.desc = "TWB64 Pack 1",
+ 		.info = "Selects palette used when 'Internal Palette' is set to 'TWB64 1'",
+-		.default_value = "Aqours Blue",
+ 		.options = {
+ 			{ "TWB64 001 - Aqours Blue",               "Aqours Blue" },
+ 			{ "TWB64 002 - Anime Expo Ver.",           "Anime Expo Ver." },
+@@ -34,27 +33,27 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 009 - Neon Pink",                 "Neon Pink" },
+ 			{ "TWB64 010 - Mario Red",                 "Mario Red" },
+ 			{ "TWB64 011 - Nick Orange",               "Nick Orange" },
+-			{ "TWB64 012 - Virtual Boy Ver.",          "Virtual Boy Ver." },
++			{ "TWB64 012 - Virtual Vision",            "Virtual Vision" },
+ 			{ "TWB64 013 - Golden Wild",               "Golden Wild" },
+-			{ "TWB64 014 - Builder Yellow",            "Builder Yellow" },
++			{ "TWB64 014 - DMG-099",                   "DMG-099" },
+ 			{ "TWB64 015 - Classic Blurple",           "Classic Blurple" },
+ 			{ "TWB64 016 - 765 Production Ver.",       "765 Production Ver." },
+ 			{ "TWB64 017 - Superball Ivory",           "Superball Ivory" },
+ 			{ "TWB64 018 - Crunchyroll Orange",        "Crunchyroll Orange" },
+ 			{ "TWB64 019 - Muse Pink",                 "Muse Pink" },
+-			{ "TWB64 020 - Nijigasaki Yellow",         "Nijigasaki Yellow" },
++			{ "TWB64 020 - School Idol Blue",          "School Idol Blue" },
+ 			{ "TWB64 021 - Gamate Ver.",               "Gamate Ver." },
+ 			{ "TWB64 022 - Greenscale Ver.",           "Greenscale Ver." },
+ 			{ "TWB64 023 - Odyssey Gold",              "Odyssey Gold" },
+ 			{ "TWB64 024 - Super Saiyan God",          "Super Saiyan God" },
+ 			{ "TWB64 025 - Super Saiyan Blue",         "Super Saiyan Blue" },
+-			{ "TWB64 026 - Bizarre Pink",              "Bizarre Pink" },
+-			{ "TWB64 027 - Nintendo Switch Lite Ver.", "Switch Lite Ver." },
++			{ "TWB64 026 - ANIMAX BLUE",               "ANIMAX BLUE" },
++			{ "TWB64 027 - BMO Ver.",                  "BMO Ver." },
+ 			{ "TWB64 028 - Game.com Ver.",             "Game.com Ver." },
+ 			{ "TWB64 029 - Sanrio Pink",               "Sanrio Pink" },
+-			{ "TWB64 030 - BANDAI NAMCO Ver.",         "BANDAI NAMCO Ver." },
+-			{ "TWB64 031 - Cosmo Green",               "Cosmo Green" },
+-			{ "TWB64 032 - Wanda Pink",                "Wanda Pink" },
++			{ "TWB64 030 - Timmy Turner Pink",         "Timmy Turner Pink" },
++			{ "TWB64 031 - Fairly OddPalette",         "Fairly OddPalette" },
++			{ "TWB64 032 - Danny Phantom Silver",      "Danny Phantom Silver" },
+ 			{ "TWB64 033 - Link's Awakening DX Ver.",  "Zelda DX Ver." },
+ 			{ "TWB64 034 - Travel Wood",               "Travel Wood" },
+ 			{ "TWB64 035 - Pokemon Ver.",              "Pokemon Ver." },
+@@ -65,8 +64,8 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 040 - DMG Ver.",                  "DMG Ver." },
+ 			{ "TWB64 041 - Pocket Ver.",               "Pocket Ver." },
+ 			{ "TWB64 042 - Light Ver.",                "Light Ver." },
+-			{ "TWB64 043 - Miraitowa Blue",            "Miraitowa Blue" },
+-			{ "TWB64 044 - Someity Pink",              "Someity Pink" },
++			{ "TWB64 043 - All Might Hero Palette",    "All Might Hero Palette" },
++			{ "TWB64 044 - U.A. High School Uniform",  "U.A. High School Uniform" },
+ 			{ "TWB64 045 - Pikachu Yellow",            "Pikachu Yellow" },
+ 			{ "TWB64 046 - Eevee Brown",               "Eevee Brown" },
+ 			{ "TWB64 047 - Microvision Ver.",          "Microvision Ver." },
+@@ -74,11 +73,11 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 049 - Aegis Cherry",              "Aegis Cherry" },
+ 			{ "TWB64 050 - Labo Fawn",                 "Labo Fawn" },
+ 			{ "TWB64 051 - MILLION LIVE GOLD!",        "MILLION LIVE GOLD!" },
+-			{ "TWB64 052 - Tokyo Midtown Ver.",        "Tokyo Midtown Ver." },
++			{ "TWB64 052 - Squidward Sea Foam Green",  "Squidward Sea Foam Green" },
+ 			{ "TWB64 053 - VMU Ver.",                  "VMU Ver." },
+ 			{ "TWB64 054 - Game Master Ver.",          "Game Master Ver." },
+ 			{ "TWB64 055 - Android Green",             "Android Green" },
+-			{ "TWB64 056 - Ticketmaster Azure",        "Ticketmaster Azure" },
++			{ "TWB64 056 - Amazon Vision",             "Amazon Vision" },
+ 			{ "TWB64 057 - Google Red",                "Google Red" },
+ 			{ "TWB64 058 - Google Blue",               "Google Blue" },
+ 			{ "TWB64 059 - Google Yellow",             "Google Yellow" },
+@@ -86,7 +85,7 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 061 - WonderSwan Ver.",           "WonderSwan Ver." },
+ 			{ "TWB64 062 - Neo Geo Pocket Ver.",       "Neo Geo Pocket Ver." },
+ 			{ "TWB64 063 - Dew Green",                 "Dew Green" },
+-			{ "TWB64 064 - Coca-Cola Red",             "Coca-Cola Red" },
++			{ "TWB64 064 - Coca-Cola Vision",          "Coca-Cola Vision" },
+ 			{ "TWB64 065 - GameKing Ver.",             "GameKing Ver." },
+ 			{ "TWB64 066 - Do The Dew Ver.",           "Do The Dew Ver." },
+ 			{ "TWB64 067 - Digivice Ver.",             "Digivice Ver." },
+@@ -116,14 +115,13 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 091 - Pocket Tales Ver.",         "Pocket Tales Ver." },
+ 			{ "TWB64 092 - Investigation Yellow",      "Investigation Yellow" },
+ 			{ "TWB64 093 - S.E.E.S. Blue",             "S.E.E.S. Blue" },
+-			{ "TWB64 094 - Game Awards Cyan",          "Game Awards Cyan" },
++			{ "TWB64 094 - Ultra Instinct Sign",       "Ultra Instinct Sign" },
+ 			{ "TWB64 095 - Hokage Orange",             "Hokage Orange" },
+ 			{ "TWB64 096 - Straw Hat Red",             "Straw Hat Red" },
+ 			{ "TWB64 097 - Sword Art Cyan",            "Sword Art Cyan" },
+ 			{ "TWB64 098 - Deku Alpha Emerald",        "Deku Alpha Emerald" },
+ 			{ "TWB64 099 - Blue Stripes Ver.",         "Blue Stripes Ver." },
+-			{ "TWB64 100 - Stone Orange",              "Stone Orange" },
+-			{ NULL, NULL }
++			{ "TWB64 100 - Precure Marble Raspberry",  "Precure Marble Raspberry" },
+ 		}
+ 	},
+ 	{
+@@ -137,10 +135,10 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 104 - SideM Green",               "SideM Green" },
+ 			{ "TWB64 105 - SHINY Sky Blue",            "SHINY Sky Blue" },
+ 			{ "TWB64 106 - Angry Volcano Ver.",        "Angry Volcano Ver." },
+-			{ "TWB64 107 - Yo-kai Pink",               "Yo-kai Pink" },
+-			{ "TWB64 108 - Yo-kai Green",              "Yo-kai Green" },
+-			{ "TWB64 109 - Yo-kai Blue",               "Yo-kai Blue" },
+-			{ "TWB64 110 - Yo-kai Purple",             "Yo-kai Purple" },
++			{ "TWB64 107 - NBA Vision",                "NBA Vision" },
++			{ "TWB64 108 - NFL Vision",                "NFL Vision" },
++			{ "TWB64 109 - MLB Vision",                "MLB Vision" },
++			{ "TWB64 110 - Anime Digivice Ver.",       "Anime Digivice Ver." },
+ 			{ "TWB64 111 - Aquatic Iro",               "Aquatic Iro" },
+ 			{ "TWB64 112 - Tea Midori",                "Tea Midori" },
+ 			{ "TWB64 113 - Sakura Pink",               "Sakura Pink" },
+@@ -151,10 +149,10 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 118 - Fruity Orange",             "Fruity Orange" },
+ 			{ "TWB64 119 - AKB48 Pink",                "AKB48 Pink" },
+ 			{ "TWB64 120 - Miku Blue",                 "Miku Blue" },
+-			{ "TWB64 121 - Fairy Tail Red",            "Fairy Tail Red" },
+-			{ "TWB64 122 - Survey Corps Brown",        "Survey Corps Brown" },
++			{ "TWB64 121 - Tri Digivice Ver.",         "Tri Digivice Ver." },
++			{ "TWB64 122 - Survey Corps Uniform",      "Survey Corps Uniform" },
+ 			{ "TWB64 123 - Island Green",              "Island Green" },
+-			{ "TWB64 124 - Mania Plus Green",          "Mania Plus Green" },
++			{ "TWB64 124 - Nogizaka46 Purple",         "Nogizaka46 Purple" },
+ 			{ "TWB64 125 - Ninja Turtle Green",        "Ninja Turtle Green" },
+ 			{ "TWB64 126 - Slime Blue",                "Slime Blue" },
+ 			{ "TWB64 127 - Lime Midori",               "Lime Midori" },
+@@ -164,39 +162,39 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 131 - Neon Purple",               "Neon Purple" },
+ 			{ "TWB64 132 - Neon Orange",               "Neon Orange" },
+ 			{ "TWB64 133 - Moonlight Vision",          "Moonlight Vision" },
+-			{ "TWB64 134 - Tokyo Red",                 "Tokyo Red" },
+-			{ "TWB64 135 - Paris Gold",                "Paris Gold" },
+-			{ "TWB64 136 - Beijing Blue",              "Beijing Blue" },
++			{ "TWB64 134 - Rising Sun Red",            "Rising Sun Red" },
++			{ "TWB64 135 - Burger King Color Combo",   "Burger King Color Combo" },
++			{ "TWB64 136 - Grand Zeno Coat",           "Grand Zeno Coat" },
+ 			{ "TWB64 137 - Pac-Man Yellow",            "Pac-Man Yellow" },
+ 			{ "TWB64 138 - Irish Green",               "Irish Green" },
+-			{ "TWB64 139 - Kakarot Orange",            "Kakarot Orange" },
++			{ "TWB64 139 - Goku Gi",                   "Goku Gi" },
+ 			{ "TWB64 140 - Dragon Ball Orange",        "Dragon Ball Orange" },
+ 			{ "TWB64 141 - Christmas Gold",            "Christmas Gold" },
+-			{ "TWB64 142 - Pepsi-Cola Blue",           "Pepsi Blue" },
++			{ "TWB64 142 - Pepsi Vision",              "Pepsi Vision" },
+ 			{ "TWB64 143 - Bubblun Green",             "Bubblun Green" },
+ 			{ "TWB64 144 - Bobblun Blue",              "Bobblun Blue" },
+ 			{ "TWB64 145 - Baja Blast Storm",          "Baja Blast Storm" },
+ 			{ "TWB64 146 - Olympic Gold",              "Olympic Gold" },
+-			{ "TWB64 147 - Value Orange",              "Value Orange" },
++			{ "TWB64 147 - LisAni Orange!",            "LisAni Orange!" },
+ 			{ "TWB64 148 - Liella Purple!",            "Liella Purple!" },
+ 			{ "TWB64 149 - Olympic Silver",            "Olympic Silver" },
+ 			{ "TWB64 150 - Olympic Bronze",            "Olympic Bronze" },
+-			{ "TWB64 151 - ANA Sky Blue",              "ANA Sky Blue" },
++			{ "TWB64 151 - ANA Flight Blue",           "ANA Flight Blue" },
+ 			{ "TWB64 152 - Nijigasaki Orange",         "Nijigasaki Orange" },
+-			{ "TWB64 153 - HoloBlue",                  "HoloBlue" },
+-			{ "TWB64 154 - Wrestling Red",             "Wrestling Red" },
++			{ "TWB64 153 - Holoblue",                  "Holoblue" },
++			{ "TWB64 154 - WWE White and Red",         "WWE White and Red" },
+ 			{ "TWB64 155 - Yoshi Egg Green",           "Yoshi Egg Green" },
+ 			{ "TWB64 156 - Pokedex Red",               "Pokedex Red" },
+-			{ "TWB64 157 - Disney Dream Blue",         "Disney Dream Blue" },
++			{ "TWB64 157 - FamilyMart Vision",         "FamilyMart Vision" },
+ 			{ "TWB64 158 - Xbox Green",                "Xbox Green" },
+ 			{ "TWB64 159 - Sonic Mega Blue",           "Sonic Mega Blue" },
+-			{ "TWB64 160 - G4 Orange",                 "G4 Orange" },
++			{ "TWB64 160 - Sprite Green",              "Sprite Green" },
+ 			{ "TWB64 161 - Scarlett Green",            "Scarlett Green" },
+ 			{ "TWB64 162 - Glitchy Blue",              "Glitchy Blue" },
+ 			{ "TWB64 163 - Classic LCD",               "Classic LCD" },
+ 			{ "TWB64 164 - 3DS Virtual Console Ver.",  "3DS VC Ver." },
+ 			{ "TWB64 165 - PocketStation Ver.",        "PocketStation Ver." },
+-			{ "TWB64 166 - Game and Gold",             "Game and Gold" },
++			{ "TWB64 166 - Timeless Gold and Red",     "Timeless Gold and Red" },
+ 			{ "TWB64 167 - Smurfy Blue",               "Smurfy Blue" },
+ 			{ "TWB64 168 - Swampy Ogre Green",         "Swampy Ogre Green" },
+ 			{ "TWB64 169 - Sailor Spinach Green",      "Sailor Spinach Green" },
+@@ -205,140 +203,138 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 			{ "TWB64 172 - Super Star Pink",           "Super Star Pink" },
+ 			{ "TWB64 173 - Gamebuino Classic Ver.",    "Gamebuino Clas. Ver." },
+ 			{ "TWB64 174 - Barbie Pink",               "Barbie Pink" },
+-			{ "TWB64 175 - Star Command Green",        "Star Command Green" },
++			{ "TWB64 175 - YOASOBI AMARANTH",          "YOASOBI AMARANTH" },
+ 			{ "TWB64 176 - Nokia 3310 Ver.",           "Nokia 3310 Ver." },
+ 			{ "TWB64 177 - Clover Green",              "Clover Green" },
+-			{ "TWB64 178 - Crash Orange",              "Crash Orange" },
++			{ "TWB64 178 - Goku GT Gi",                "Goku GT Gi" },
+ 			{ "TWB64 179 - Famicom Disk Yellow",       "Famicom Disk Yellow" },
+-			{ "TWB64 180 - Team Rocket Red",           "Team Rocket Red" },
+-			{ "TWB64 181 - SEIKO Timer Yellow",        "SEIKO Timer Yellow" },
+-			{ "TWB64 182 - PINK109",                   "PINK109" },
+-			{ "TWB64 183 - Doraemon Blue",             "Doraemon Blue" },
++			{ "TWB64 180 - Team Rocket Uniform",       "Team Rocket Uniform" },
++			{ "TWB64 181 - SEIKO Timely Vision",       "SEIKO Timely Vision" },
++			{ "TWB64 182 - PASTEL109",                 "PASTEL109" },
++			{ "TWB64 183 - Doraemon Tricolor",         "Doraemon Tricolor" },
+ 			{ "TWB64 184 - Fury Blue",                 "Fury Blue" },
+-			{ "TWB64 185 - Rockstar Orange",           "Rockstar Orange" },
++			{ "TWB64 185 - GOOD SMILE VISION",         "GOOD SMILE VISION" },
+ 			{ "TWB64 186 - Puyo Puyo Green",           "Puyo Puyo Green" },
+-			{ "TWB64 187 - Susan G. Pink",             "Susan G. Pink" },
++			{ "TWB64 187 - Circle K Color Combo",      "Circle K Color Combo" },
+ 			{ "TWB64 188 - Pizza Hut Red",             "Pizza Hut Red" },
+-			{ "TWB64 189 - Plumbob Green",             "Plumbob Green" },
++			{ "TWB64 189 - Emerald Green",             "Emerald Green" },
+ 			{ "TWB64 190 - Grand Ivory",               "Grand Ivory" },
+ 			{ "TWB64 191 - Demon's Gold",              "Demon's Gold" },
+ 			{ "TWB64 192 - SEGA Tokyo Blue",           "SEGA Tokyo Blue" },
+-			{ "TWB64 193 - Champion Blue",             "Champion Blue" },
++			{ "TWB64 193 - Champion's Tunic",          "Champion's Tunic" },
+ 			{ "TWB64 194 - DK Barrel Brown",           "DK Barrel Brown" },
+-			{ "TWB64 195 - Evangelion Green",          "Evangelion Green" },
+-			{ "TWB64 196 - Equestrian Purple",         "Equestrian Purple" },
+-			{ "TWB64 197 - Autobot Red",               "Autobot Red" },
++			{ "TWB64 195 - EVA-01",                    "EVA-01" },
++			{ "TWB64 196 - Wild West Vision",          "Wild West Vision" },
++			{ "TWB64 197 - Optimus Prime Palette",     "Optimus Prime Palette" },
+ 			{ "TWB64 198 - Niconico Sea Green",        "Niconico Sea Green" },
+ 			{ "TWB64 199 - Duracell Copper",           "Duracell Copper" },
+ 			{ "TWB64 200 - TOKYO SKYTREE CLOUDY BLUE", "TOKYO SKYTREE BLUE" },
+-			{ NULL, NULL },
+ 		}
+ 	},
+ 	{
+ 		.key = "gambatte_gb_palette_twb64_3",
+ 		.desc = "TWB64 Pack 3",
+ 		.options = {
+-			{ "TWB64 201 - DMG-GOLD",                   "DMG-GOLD" },
+-			{ "TWB64 202 - LCD Clock Green",            "LCD Clock Green" },
+-			{ "TWB64 203 - Famicom Frenzy",             "Famicom Frenzy" },
+-			{ "TWB64 204 - DK Arcade Blue",             "DK Arcade Blue" },
+-			{ "TWB64 205 - Advanced Indigo",            "Advanced Indigo" },
+-			{ "TWB64 206 - Ultra Black",                "Ultra Black" },
+-			{ "TWB64 207 - Chaos Emerald Green",        "Chaos Emerald Green" },
+-			{ "TWB64 208 - Blue Bomber Vision",         "Blue Bomber Vision" },
+-			{ "TWB64 209 - Krispy Kreme Vision",        "Krispy Kreme Vision" },
+-			{ "TWB64 210 - Steam Gray",                 "Steam Gray" },
+-			{ "TWB64 211 - Dream Land GB Ver.",         "Dream Land GB Ver." },
+-			{ "TWB64 212 - Pokemon Pinball Ver.",       "Pokemon Pinball Ver." },
+-			{ "TWB64 213 - Poketch Ver.",               "Poketch Ver." },
+-			{ "TWB64 214 - COLLECTION of SaGa Ver.",    "COLLECTION of SaGa Ver." },
+-			{ "TWB64 215 - Rocky-Valley Holiday",       "Rocky-Valley Holiday" },
+-			{ "TWB64 216 - Giga Kiwi DMG",              "Giga Kiwi DMG" },
+-			{ "TWB64 217 - DMG Pea Green",              "DMG Pea Green" },
+-			{ "TWB64 218 - Timing Hero Ver.",           "Timing Hero Ver." },
++			{ "TWB64 201 - DMG-GOLD",                  "DMG-GOLD" },
++			{ "TWB64 202 - LCD Clock Green",           "LCD Clock Green" },
++			{ "TWB64 203 - Famicom Frenzy",            "Famicom Frenzy" },
++			{ "TWB64 204 - DK Arcade Blue",            "DK Arcade Blue" },
++			{ "TWB64 205 - Advanced Indigo",           "Advanced Indigo" },
++			{ "TWB64 206 - Ultra Black",               "Ultra Black" },
++			{ "TWB64 207 - Chaos Emerald Green",       "Chaos Emerald Green" },
++			{ "TWB64 208 - Blue Bomber Vision",        "Blue Bomber Vision" },
++			{ "TWB64 209 - Krispy Kreme Vision",       "Krispy Kreme Vision" },
++			{ "TWB64 210 - Steam Gray",                "Steam Gray" },
++			{ "TWB64 211 - Dream Land GB Ver.",        "Dream Land GB Ver." },
++			{ "TWB64 212 - Pokemon Pinball Ver.",      "Pokemon Pinball Ver." },
++			{ "TWB64 213 - Poketch Ver.",              "Poketch Ver." },
++			{ "TWB64 214 - COLLECTION of SaGa Ver.",   "COLLECTION of SaGa Ver." },
++			{ "TWB64 215 - Rocky-Valley Holiday",      "Rocky-Valley Holiday" },
++			{ "TWB64 216 - Giga Kiwi DMG",             "Giga Kiwi DMG" },
++			{ "TWB64 217 - DMG Pea Green",             "DMG Pea Green" },
++			{ "TWB64 218 - Timing Hero Ver.",          "Timing Hero Ver." },
+ 			{ "TWB64 219 - Invincible Yellow and Blue", "Invincible Yellow and Blue" },
+-			{ "TWB64 220 - Grinchy Green",              "Grinchy Green" },
+-			{ "TWB64 221 - Animate vision",             "Animate vision" },
+-			{ "TWB64 222 - School Idol Mix",            "School Idol Mix" },
+-			{ "TWB64 223 - Green Awakening",            "Green Awakening" },
+-			{ "TWB64 224 - Goomba Brown",               "Goomba Brown" },
+-			{ "TWB64 225 - WarioWare MicroBlue",        "WarioWare MicroBlue" },
+-			{ "TWB64 226 - KonoSuba Sherbet",           "KonoSuba Sherbet" },
+-			{ "TWB64 227 - Spooky Purple",              "Spooky Purple" },
+-			{ "TWB64 228 - Treasure Gold",              "Treasure Gold" },
+-			{ "TWB64 229 - Cherry Blossom Pink",        "Cherry Blossom Pink" },
+-			{ "TWB64 230 - Golden Trophy",              "Golden Trophy" },
+-			{ "TWB64 231 - Glacial Winter Blue",        "Glacial Winter Blue" },
+-			{ "TWB64 232 - Leprechaun Green",           "Leprechaun Green" },
+-			{ "TWB64 233 - SAITAMA SUPER BLUE",         "SAITAMA SUPER BLUE" },
+-			{ "TWB64 234 - SAITAMA SUPER GREEN",        "SAITAMA SUPER GREEN" },
+-			{ "TWB64 235 - Duolingo Green",             "Duolingo Green" },
+-			{ "TWB64 236 - Super Mushroom Vision",      "Super Mushroom Vision" },
+-			{ "TWB64 237 - Ancient Hisuian Brown",      "Ancient Hisuian Brown" },
+-			{ "TWB64 238 - Sky Pop Ivory",              "Sky Pop Ivory" },
+-			{ "TWB64 239 - LAWSON BLUE",                "LAWSON BLUE" },
+-			{ "TWB64 240 - Anime Expo Red",             "Anime Expo Red" },
+-			{ "TWB64 241 - Brilliant Diamond Blue",     "Brilliant Diamond Blue" },
+-			{ "TWB64 242 - Shining Pearl Pink",         "Shining Pearl Pink" },
+-			{ "TWB64 243 - Funimation Melon",           "Funimation Melon" },
+-			{ "TWB64 244 - Teyvat Brown",               "Teyvat Brown" },
+-			{ "TWB64 245 - Chozo Blue",                 "Chozo Blue" },
+-			{ "TWB64 246 - Spotify Green",              "Spotify Green" },
+-			{ "TWB64 247 - Dr Pepper Red",              "Dr Pepper Red" },
+-			{ "TWB64 248 - NHK Silver Gray",            "NHK Silver Gray" },
+-			{ "TWB64 249 - Dunkin' Vision",             "Dunkin' Vision" },
+-			{ "TWB64 250 - Deku Gamma Palette",         "Deku Gamma Palette" },
+-			{ "TWB64 251 - Universal Studios Blue",     "Universal Studios Blue" },
+-			{ "TWB64 252 - Hogwarts Goldius",           "Hogwarts Goldius" },
+-			{ "TWB64 253 - Kentucky Fried Red",         "Kentucky Fried Red" },
+-			{ "TWB64 254 - Cheeto Orange",              "Cheeto Orange" },
+-			{ "TWB64 255 - Namco Idol Pink",            "Namco Idol Pink" },
+-			{ "TWB64 256 - Domino's Pizza Vision",      "Domino's Pizza Vision" },
+-			{ "TWB64 257 - Pac-Man Vision",             "Pac-Man Vision" },
+-			{ "TWB64 258 - Bill's PC Screen",           "Bill's PC Screen" },
+-			{ "TWB64 259 - Sonic Mega Blue",            "Sonic Mega Blue" },
+-			{ "TWB64 260 - Fool's Gold and Silver",     "Fool's Gold and Silver" },
+-			{ "TWB64 261 - UTA VISION",                 "UTA VISION" },
+-			{ "TWB64 262 - Metallic Paldea Brass",      "Metallic Paldea Brass" },
+-			{ "TWB64 263 - Classy Christmas",           "Classy Christmas" },
+-			{ "TWB64 264 - Winter Christmas",           "Winter Christmas" },
+-			{ "TWB64 265 - IDOL WORLD TRICOLOR!!!",     "IDOL WORLD TRICOLOR!!!" },
+-			{ "TWB64 266 - Inkling Tricolor",           "Inkling Tricolor" },
+-			{ "TWB64 267 - 7-Eleven Color Combo",       "7-Eleven Color Combo" },
+-			{ "TWB64 268 - PAC-PALETTE",                "PAC-PALETTE" },
+-			{ "TWB64 269 - Vulnerable Blue",            "Vulnerable Blue" },
+-			{ "TWB64 270 - Nightvision Green",          "Nightvision Green" },
+-			{ "TWB64 271 - Bandai Namco Tricolor",      "Bandai Namco Tricolor" },
+-			{ "TWB64 272 - Gold, Silver, and Bronze",   "Gold, Silver, and Bronze" },
+-			{ "TWB64 273 - Deku Vigilante Palette",     "Deku Vigilante Palette" },
+-			{ "TWB64 274 - Super Famicom Supreme",      "Super Famicom Supreme" },
+-			{ "TWB64 275 - Absorbent and Yellow",       "Absorbent and Yellow" },
+-			{ "TWB64 276 - 765PRO TRICOLOR",            "765PRO TRICOLOR" },
+-			{ "TWB64 277 - GameCube Glimmer",           "GameCube Glimmer" },
+-			{ "TWB64 278 - 1st Vision Pastel",          "1st Vision Pastel" },
+-			{ "TWB64 279 - Perfect Majin Emperor",      "Perfect Majin Emperor" },
+-			{ "TWB64 280 - J-Pop Idol Sherbet",         "J-Pop Idol Sherbet" },
+-			{ "TWB64 281 - Ryuuguu Sunset",             "Ryuuguu Sunset" },
+-			{ "TWB64 282 - Tropical Starfall",          "Tropical Starfall" },
+-			{ "TWB64 283 - Colorful Horizons",          "Colorful Horizons" },
+-			{ "TWB64 284 - BLACKPINK BLINK PINK",       "BLACKPINK BLINK PINK" },
+-			{ "TWB64 285 - DMG-SWITCH",                 "DMG-SWITCH" },
+-			{ "TWB64 286 - POCKET SWITCH",              "POCKET SWITCH" },
+-			{ "TWB64 287 - Sunny Passion Paradise",     "Sunny Passion Paradise" },
+-			{ "TWB64 288 - Saiyan Beast Silver",        "Saiyan Beast Silver" },
+-			{ "TWB64 289 - RADIANT SMILE RAMP",         "RADIANT SMILE RAMP" },
+-			{ "TWB64 290 - A-RISE BLUE",                "A-RISE BLUE" },
+-			{ "TWB64 291 - TROPICAL TWICE APRICOT",     "TROPICAL TWICE APRICOT" },
+-			{ "TWB64 292 - Odyssey Boy",                "Odyssey Boy" },
+-			{ "TWB64 293 - Frog Coin Green",            "Frog Coin Green" },
+-			{ "TWB64 294 - Garfield Vision",            "Garfield Vision" },
+-			{ "TWB64 295 - Bedrock Caveman Vision",     "Bedrock Caveman Vision" },
+-			{ "TWB64 296 - BANGTAN ARMY PURPLE",        "BANGTAN ARMY PURPLE" },
+-			{ "TWB64 297 - LE SSERAFIM FEARLESS BLUE",  "LE SSERAFIM FEARLESS BLUE" },
+-			{ "TWB64 298 - Baja Blast Beach",           "Baja Blast Beach" },
+-			{ "TWB64 299 - 3DS Virtual Console Green",  "3DS Virtual Console Green" },
+-			{ "TWB64 300 - Wonder Purple",              "Wonder Purple" },
+-			{ NULL, NULL },
++			{ "TWB64 220 - Grinchy Green",             "Grinchy Green" },
++			{ "TWB64 221 - Animate Vision",            "Animate Vision" },
++			{ "TWB64 222 - School Idol Mix",           "School Idol Mix" },
++			{ "TWB64 223 - Green Awakening",           "Green Awakening" },
++			{ "TWB64 224 - Goomba Brown",              "Goomba Brown" },
++			{ "TWB64 225 - WarioWare MicroBlue",       "WarioWare MicroBlue" },
++			{ "TWB64 226 - KonoSuba Sherbet",          "KonoSuba Sherbet" },
++			{ "TWB64 227 - Spooky Purple",             "Spooky Purple" },
++			{ "TWB64 228 - Treasure Gold",             "Treasure Gold" },
++			{ "TWB64 229 - Cherry Blossom Pink",       "Cherry Blossom Pink" },
++			{ "TWB64 230 - Golden Trophy",             "Golden Trophy" },
++			{ "TWB64 231 - Glacial Winter Blue",       "Glacial Winter Blue" },
++			{ "TWB64 232 - Leprechaun Green",          "Leprechaun Green" },
++			{ "TWB64 233 - SAITAMA SUPER BLUE",        "SAITAMA SUPER BLUE" },
++			{ "TWB64 234 - SAITAMA SUPER GREEN",       "SAITAMA SUPER GREEN" },
++			{ "TWB64 235 - Duolingo Green",            "Duolingo Green" },
++			{ "TWB64 236 - Super Mushroom Vision",     "Super Mushroom Vision" },
++			{ "TWB64 237 - Ancient Hisuian Brown",     "Ancient Hisuian Brown" },
++			{ "TWB64 238 - Sky Pop Ivory",             "Sky Pop Ivory" },
++			{ "TWB64 239 - LAWSON BLUE",               "LAWSON BLUE" },
++			{ "TWB64 240 - Anime Expo Red",            "Anime Expo Red" },
++			{ "TWB64 241 - Brilliant Diamond Blue",    "Brilliant Diamond Blue" },
++			{ "TWB64 242 - Shining Pearl Pink",        "Shining Pearl Pink" },
++			{ "TWB64 243 - Funimation Melon",          "Funimation Melon" },
++			{ "TWB64 244 - Teyvat Brown",              "Teyvat Brown" },
++			{ "TWB64 245 - Chozo Blue",                "Chozo Blue" },
++			{ "TWB64 246 - Spotify Green",             "Spotify Green" },
++			{ "TWB64 247 - Dr Pepper Red",             "Dr Pepper Red" },
++			{ "TWB64 248 - NHK Silver Gray",           "NHK Silver Gray" },
++			{ "TWB64 249 - Dunkin' Vision",            "Dunkin' Vision" },
++			{ "TWB64 250 - Deku Gamma Palette",        "Deku Gamma Palette" },
++			{ "TWB64 251 - Universal Studios Blue",    "Universal Studios Blue" },
++			{ "TWB64 252 - Hogwarts Goldius",          "Hogwarts Goldius" },
++			{ "TWB64 253 - Kentucky Fried Red",        "Kentucky Fried Red" },
++			{ "TWB64 254 - Cheeto Orange",             "Cheeto Orange" },
++			{ "TWB64 255 - Namco Idol Pink",           "Namco Idol Pink" },
++			{ "TWB64 256 - Domino's Pizza Vision",     "Domino's Pizza Vision" },
++			{ "TWB64 257 - Pac-Man Vision",            "Pac-Man Vision" },
++			{ "TWB64 258 - Bill's PC Screen",          "Bill's PC Screen" },
++			{ "TWB64 259 - Ebott Prolouge",            "Ebott Prolouge" },
++			{ "TWB64 260 - Fool's Gold and Silver",    "Fool's Gold and Silver" },
++			{ "TWB64 261 - UTA VISION",                "UTA VISION" },
++			{ "TWB64 262 - Metallic Paldea Brass",     "Metallic Paldea Brass" },
++			{ "TWB64 263 - Classy Christmas",          "Classy Christmas" },
++			{ "TWB64 264 - Winter Christmas",          "Winter Christmas" },
++			{ "TWB64 265 - IDOL WORLD TRICOLOR!!!",    "IDOL WORLD TRICOLOR!!!" },
++			{ "TWB64 266 - Inkling Tricolor",          "Inkling Tricolor" },
++			{ "TWB64 267 - 7-Eleven Color Combo",      "7-Eleven Color Combo" },
++			{ "TWB64 268 - PAC-PALETTE",               "PAC-PALETTE" },
++			{ "TWB64 269 - Vulnerable Blue",           "Vulnerable Blue" },
++			{ "TWB64 270 - Nightvision Green",         "Nightvision Green" },
++			{ "TWB64 271 - Bandai Namco Tricolor",     "Bandai Namco Tricolor" },
++			{ "TWB64 272 - Gold, Silver, and Bronze",  "Gold, Silver, and Bronze" },
++			{ "TWB64 273 - Deku Vigilante Palette",    "Deku Vigilante Palette" },
++			{ "TWB64 274 - Super Famicom Supreme",     "Super Famicom Supreme" },
++			{ "TWB64 275 - Absorbent and Yellow",      "Absorbent and Yellow" },
++			{ "TWB64 276 - 765PRO TRICOLOR",           "765PRO TRICOLOR" },
++			{ "TWB64 277 - GameCube Glimmer",          "GameCube Glimmer" },
++			{ "TWB64 278 - 1st Vision Pastel",         "1st Vision Pastel" },
++			{ "TWB64 279 - Perfect Majin Emperor",     "Perfect Majin Emperor" },
++			{ "TWB64 280 - J-Pop Idol Sherbet",        "J-Pop Idol Sherbet" },
++			{ "TWB64 281 - Ryuuguu Sunset",            "Ryuuguu Sunset" },
++			{ "TWB64 282 - Tropical Starfall",         "Tropical Starfall" },
++			{ "TWB64 283 - Colorful Horizons",         "Colorful Horizons" },
++			{ "TWB64 284 - BLACKPINK BLINK PINK",      "BLACKPINK BLINK PINK" },
++			{ "TWB64 285 - DMG-SWITCH",                "DMG-SWITCH" },
++			{ "TWB64 286 - POCKET SWITCH",             "POCKET SWITCH" },
++			{ "TWB64 287 - Sunny Passion Paradise",    "Sunny Passion Paradise" },
++			{ "TWB64 288 - Saiyan Beast Silver",       "Saiyan Beast Silver" },
++			{ "TWB64 289 - RADIANT SMILE RAMP",        "RADIANT SMILE RAMP" },
++			{ "TWB64 290 - A-RISE BLUE",               "A-RISE BLUE" },
++			{ "TWB64 291 - TROPICAL TWICE APRICOT",    "TROPICAL TWICE APRICOT" },
++			{ "TWB64 292 - Odyssey Boy",               "Odyssey Boy" },
++			{ "TWB64 293 - Frog Coin Green",           "Frog Coin Green" },
++			{ "TWB64 294 - Garfield Vision",           "Garfield Vision" },
++			{ "TWB64 295 - Bedrock Caveman Vision",    "Bedrock Caveman Vision" },
++			{ "TWB64 296 - BANGTAN ARMY PURPLE",       "BANGTAN ARMY PURPLE" },
++			{ "TWB64 297 - LE SSERAFIM FEARLESS BLUE", "LE SSERAFIM FEARLESS BLUE" },
++			{ "TWB64 298 - Baja Blast Beach",          "Baja Blast Beach" },
++			{ "TWB64 299 - 3DS Virtual Console Green", "3DS Virtual Console Green" },
++			{ "TWB64 300 - Wonder Purple",             "Wonder Purple" },
+ 		}
+ 	},
+ 	{
+@@ -346,51 +342,51 @@ static const struct core_override_option gambatte_core_option_overrides[] = {
+ 		.desc = "PixelShift",
+ 		.info = "Selects palette used when 'Internal Palette' is set to 'PixelShift.'",
+ 		.options = {
+-			{ "PixelShift 01 - Arctic Green",               "Arctic Green" },
+-			{ "PixelShift 02 - Arduboy",                    "Arduboy" },
+-			{ "PixelShift 03 - BGB 0.3 Emulator",           "BGB 0.3 Emulator" },
+-			{ "PixelShift 04 - Camouflage",                 "Camouflage" },
+-			{ "PixelShift 05 - Chocolate Bar",              "Chocolate Bar" },
+-			{ "PixelShift 06 - CMYK",                       "CMYK" },
+-			{ "PixelShift 07 - Cotton Candy",               "Cotton Candy" },
+-			{ "PixelShift 08 - Easy Greens",                "Easy Greens" },
+-			{ "PixelShift 09 - Gamate",                     "Gamate" },
+-			{ "PixelShift 10 - Game Boy Light",             "Game Boy Light" },
+-			{ "PixelShift 11 - Game Boy Pocket",            "Game Boy Pocket" },
+-			{ "PixelShift 12 - Game Boy Pocket Alt",        "Game Boy Pocket Alt" },
+-			{ "PixelShift 13 - Game Pocket Computer",       "Game Pocket Computer" },
+-			{ "PixelShift 14 - Game & Watch Ball",          "Game & Watch Ball" },
+-			{ "PixelShift 15 - GB Backlight Blue",          "GB BL Blue" },
+-			{ "PixelShift 16 - GB Backlight Faded",         "GB BL Faded" },
+-			{ "PixelShift 17 - GB Backlight Orange",        "GB BL Orange" },
+-			{ "PixelShift 18 - GB Backlight White",         "GB BL White" },
+-			{ "PixelShift 19 - GB Backlight Yellow Dark",   "GB BL Yellow Dark" },
+-			{ "PixelShift 20 - GB Bootleg",                 "GB Bootleg" },
+-			{ "PixelShift 21 - GB Hunter",                  "GB Hunter" },
+-			{ "PixelShift 22 - GB Kiosk",                   "GB Kiosk" },
+-			{ "PixelShift 23 - GB Kiosk 2",                 "GB Kiosk 2" },
+-			{ "PixelShift 24 - GB New",                     "GB New" },
+-			{ "PixelShift 25 - GB Nuked",                   "GB Nuked" },
+-			{ "PixelShift 26 - GB Old",                     "GB Old" },
+-			{ "PixelShift 27 - GBP Bivert",                 "GBP Bivert" },
++			{ "PixelShift 01 - Arctic Green",          "Arctic Green" },
++			{ "PixelShift 02 - Arduboy",               "Arduboy" },
++			{ "PixelShift 03 - BGB 0.3 Emulator",      "BGB 0.3 Emulator" },
++			{ "PixelShift 04 - Camouflage",            "Camouflage" },
++			{ "PixelShift 05 - Chocolate Bar",         "Chocolate Bar" },
++			{ "PixelShift 06 - CMYK",                  "CMYK" },
++			{ "PixelShift 07 - Cotton Candy",          "Cotton Candy" },
++			{ "PixelShift 08 - Easy Greens",           "Easy Greens" },
++			{ "PixelShift 09 - Gamate",                "Gamate" },
++			{ "PixelShift 10 - Game Boy Light",        "Game Boy Light" },
++			{ "PixelShift 11 - Game Boy Pocket",       "Game Boy Pocket" },
++			{ "PixelShift 12 - Game Boy Pocket Alt",   "Game Boy Pocket Alt" },
++			{ "PixelShift 13 - Game Pocket Computer",  "Game Pocket Computer" },
++			{ "PixelShift 14 - Game & Watch Ball",     "Game & Watch Ball" },
++			{ "PixelShift 15 - GB Backlight Blue",     "GB BL Blue" },
++			{ "PixelShift 16 - GB Backlight Faded",    "GB BL Faded" },
++			{ "PixelShift 17 - GB Backlight Orange",   "GB BL Orange" },
++			{ "PixelShift 18 - GB Backlight White ",   "GB Backlight White " },
++			{ "PixelShift 19 - GB Backlight Yellow Dark", "GB BL Yellow Dark" },
++			{ "PixelShift 20 - GB Bootleg",            "GB Bootleg" },
++			{ "PixelShift 21 - GB Hunter",             "GB Hunter" },
++			{ "PixelShift 22 - GB Kiosk",              "GB Kiosk" },
++			{ "PixelShift 23 - GB Kiosk 2",            "GB Kiosk 2" },
++			{ "PixelShift 24 - GB New",                "GB New" },
++			{ "PixelShift 25 - GB Nuked",              "GB Nuked" },
++			{ "PixelShift 26 - GB Old",                "GB Old" },
++			{ "PixelShift 27 - GBP Bivert",            "GBP Bivert" },
+ 			{ "PixelShift 28 - GB Washed Yellow Backlight", "GB Washed Yellow BL" },
+-			{ "PixelShift 29 - Ghost",                      "Ghost" },
+-			{ "PixelShift 30 - Glow In The Dark",           "Glow In The Dark" },
+-			{ "PixelShift 31 - Gold Bar",                   "Gold Bar" },
+-			{ "PixelShift 32 - Grapefruit",                 "Grapefruit" },
+-			{ "PixelShift 33 - Gray Green Mix",             "Gray Green Mix" },
+-			{ "PixelShift 34 - Missingno",                  "Missingno" },
+-			{ "PixelShift 35 - MS-Dos",                     "MS-Dos" },
+-			{ "PixelShift 36 - Newspaper",                  "Newspaper" },
+-			{ "PixelShift 37 - Pip-Boy",                    "Pip-Boy" },
+-			{ "PixelShift 38 - Pocket Girl",                "Pocket Girl" },
+-			{ "PixelShift 39 - Silhouette",                 "Silhouette" },
+-			{ "PixelShift 40 - Sunburst",                   "Sunburst" },
+-			{ "PixelShift 41 - Technicolor",                "Technicolor" },
+-			{ "PixelShift 42 - Tron",                       "Tron" },
+-			{ "PixelShift 44 - Virtual Boy",                "Virtual Boy" },
+-			{ "PixelShift 45 - Wish",                       "Wish" },
+-			{ NULL, NULL },
++			{ "PixelShift 29 - Ghost",                 "Ghost" },
++			{ "PixelShift 30 - Glow In The Dark",      "Glow In The Dark" },
++			{ "PixelShift 31 - Gold Bar",              "Gold Bar" },
++			{ "PixelShift 32 - Grapefruit",            "Grapefruit" },
++			{ "PixelShift 33 - Gray Green Mix",        "Gray Green Mix" },
++			{ "PixelShift 34 - Missingno",             "Missingno" },
++			{ "PixelShift 35 - MS-Dos",                "MS-Dos" },
++			{ "PixelShift 36 - Newspaper",             "Newspaper" },
++			{ "PixelShift 37 - Pip-Boy",               "Pip-Boy" },
++			{ "PixelShift 38 - Pocket Girl",           "Pocket Girl" },
++			{ "PixelShift 39 - Silhouette",            "Silhouette" },
++			{ "PixelShift 40 - Sunburst",              "Sunburst" },
++			{ "PixelShift 41 - Technicolor",           "Technicolor" },
++			{ "PixelShift 42 - Tron",                  "Tron" },
++			{ "PixelShift 43 - Vaporwave",             "Vaporwave" },
++			{ "PixelShift 44 - Virtual Boy",           "Virtual Boy" },
++			{ "PixelShift 45 - Wish",                  "Wish" },
+ 		}
+ 	},
+ 	{
+diff --git a/overrides/gpsp.h b/overrides/gpsp.h
+index d6eda95..7d79ce0 100644
+--- a/overrides/gpsp.h
++++ b/overrides/gpsp.h
+@@ -57,27 +57,12 @@ static const struct core_override_option gpsp_core_option_overrides[] = {
+ 	},
+ 	{
+ 		.key = "gpsp_color_correction",
+-		.info = "Adjusts output colors to match real GBA hardware.",
+-		.options = {
+-			{"disabled", NULL},
+-			{"enabled", NULL},
+-			{ NULL, NULL }
+-		}
++		.info = "Adjusts output colors to match real GBA hardware."
+ 	},
+ 	{
+ 		.key = "gpsp_frame_mixing",
+ 		.desc = "Frame Blending",
+-		.info = "Simulates LCD ghosting effects.",
+-		.options = {
+-			{"disabled", NULL},
+-			{"enabled", NULL},
+-			{ NULL, NULL }
+-		}
+-	},
+-	{
+-		.key = "gpsp_save_method",
+-		.default_value = "libretro",
+-		.blocked = true
++		.info = "Simulates LCD ghosting effects."
+ 	},
+ 	{ NULL }
+ };
+diff --git a/overrides/mednafen_lynx.h b/overrides/mednafen_lynx.h
+index a7721ca..cc2c74e 100644
+--- a/overrides/mednafen_lynx.h
++++ b/overrides/mednafen_lynx.h
+@@ -18,6 +18,7 @@ static const struct core_override_option mednafen_lynx_core_option_overrides[] =
+ 		.key = "lynx_force_60hz",
+ 		.default_value = "enabled"
+ 	},
++	{ NULL }
+ };
+ 
+ #define mednafen_lynx_overrides {                            \
+diff --git a/overrides/pcsx_rearmed.h b/overrides/pcsx_rearmed.h
+index 0f948f8..c3198b7 100644
+--- a/overrides/pcsx_rearmed.h
++++ b/overrides/pcsx_rearmed.h
+@@ -77,10 +77,6 @@ static const struct core_override_option pcsx_rearmed_core_option_overrides[] =
+ 		.key = "pcsx_rearmed_screen_centering_h_adj",
+ 		.desc = "Manual height",
+ 	},
+-	{
+-		.key = "pcsx_rearmed_neon_enhancement_tex_adj_v2",
+-		.desc = "Enhanced Textures",
+-	},
+ 	{
+ 		.key = "pcsx_rearmed_analog_combo",
+ 		.blocked = true
+@@ -103,11 +99,6 @@ static const struct core_override_option pcsx_rearmed_core_option_overrides[] =
+ 		.desc = "Dithering",
+ 		.info = "If disabled, turns off the dithering pattern the PSX applies to combat color banding.",
+ 	},
+-	{
+-		.key = "pcsx_rearmed_duping_enable",
+-		.desc = "Frame Duping",
+-		.info = "When enabled, provides a small performance improvement by repeating the previous frame if the core has nothing new to display.",
+-	},
+ 	{
+ 		.key = "pcsx_rearmed_show_gpu_peops_settings",
+ 		.desc = "P.E.Op.S. Settings",
+@@ -165,19 +156,6 @@ static const struct core_override_option pcsx_rearmed_core_option_overrides[] =
+ 		.key = "pcsx_rearmed_gpu_unai_fast_lighting",
+ 		.desc = "Fast Lighting",
+ 	},
+-	{
+-		.key = "pcsx_rearmed_gpu_unai_ilace_force",
+-		.desc = "Forced Interlace",
+-	},
+-	{
+-		.key = "pcsx_rearmed_gpu_unai_pixel_skip",
+-		.desc = "Pixel Skip",
+-	},
+-	{
+-		.key = "pcsx_rearmed_gpu_unai_scale_hires",
+-		.desc = "Hi-Res Scaling",
+-		.default_value = "enabled"
+-	},
+ 	{
+ 		.key = "pcsx_rearmed_gpu_slow_llists",
+ 		.desc = "Slow Linked Lists",
+@@ -212,24 +190,6 @@ static const struct core_override_option pcsx_rearmed_core_option_overrides[] =
+ 		.desc = "Reverb Effects",
+ 		.info = "Enable emulation of the PSX reverb feature. Disable to improve performance at the expense of reduced audio quality/authenticity.",
+ 	},
+-	{
+-		.key = "pcsx_rearmed_pe2_fix",
+-		.desc = "PE 2/VH 1/2 Fix",
+-		.info = "Fixes Parasite Eve 2 / Vandal Hearts 1 / 2."
+-	},
+-	{
+-		.key = "pcsx_rearmed_inuyasha_fix",
+-		.desc = "InuYasha Battle Fix",
+-	},
+-	{
+-		.key = "pcsx_rearmed_async_cd",
+-		.desc = "CD Access (Restart)",
+-		.info = "Method used to read data from disk. 'Asynchronous' can reduce stuttering on devices with slow storage. 'Precache' loads disk image into memory (CHD only)."
+-	},
+-	{
+-		.key = "pcsx_rearmed_spuirq",
+-		.desc = "SPU IRQ Always",
+-	},
+ 	{
+ 		.key = "pcsx_rearmed_nosmccheck",
+ 		.desc = "Disable SMC Checks",
+diff --git a/overrides/snes9x2005.h b/overrides/snes9x2005.h
+index fdae7c8..9739c34 100644
+--- a/overrides/snes9x2005.h
++++ b/overrides/snes9x2005.h
+@@ -16,12 +16,6 @@ static const struct core_override_option snes9x2005_core_option_overrides[] = {
+ 		.desc = "FS Threshold (%%)",
+ 		.info = "When 'Frameskip' is set to 'Threshold', sets how low the audio buffer can get before frames will be skipped.",
+ 	},
+-	{
+-		.key = "snes9x_2005_frameskip_interval",
+-		.desc = "FS Interval",
+-		.info = "The maximum number of frames that can be skipped before a new frame is rendered.",
+-		.default_value = "3"
+-	},
+ 	{
+ 		.key = "snes9x_2005_low_pass_range",
+ 		.info = "Specify the cut-off frequency of the audio filter. Higher values increase the perceived 'strength' of the filter."
+@@ -36,14 +30,6 @@ static const struct core_override_option snes9x2005_core_option_overrides[] = {
+ 		.desc = "Reduce Flicker",
+ 		.info = "Raises sprite limit to reduce flickering in games.",
+ 	},
+-	{
+-		.key = "snes9x_2005_dynarec",
+-#ifdef FUNKEY_S
+-		.default_value = "disabled",
+-#else
+-		.default_value = "enabled",
+-#endif
+-	},
+ 	{ NULL }
+ };
+ 
+diff --git a/patches/gambatte/0001-ghosting-fastest.patch b/patches/gambatte/0001-ghosting-fastest.patch
+index a4581f7..f68153d 100644
+--- a/patches/gambatte/0001-ghosting-fastest.patch
++++ b/patches/gambatte/0001-ghosting-fastest.patch
+@@ -1,8 +1,8 @@
+ diff --git a/libgambatte/libretro/libretro.cpp b/libgambatte/libretro/libretro.cpp
+-index 61a2949..8f0e0aa 100644
++index 15b042c..4955fda 100644
+ --- a/libgambatte/libretro/libretro.cpp
+ +++ b/libgambatte/libretro/libretro.cpp
+-@@ -123,7 +123,8 @@ enum frame_blend_method
++@@ -727,7 +727,8 @@ enum frame_blend_method
+     FRAME_BLEND_NONE = 0,
+     FRAME_BLEND_MIX,
+     FRAME_BLEND_LCD_GHOSTING,
+@@ -12,7 +12,7 @@ index 61a2949..8f0e0aa 100644
+  };
+  
+  static enum frame_blend_method frame_blend_type  = FRAME_BLEND_NONE;
+-@@ -177,6 +178,41 @@ static void blend_frames_mix(void)
++@@ -781,6 +782,41 @@ static void blend_frames_mix(void)
+     }
+  }
+  
+@@ -51,10 +51,10 @@ index 61a2949..8f0e0aa 100644
+ +   }
+ +}
+ +
+- static void blend_frames_lcd_ghost(void)
+- {
+-    gambatte::video_pixel_t *curr   = video_buf;
+-@@ -451,6 +487,11 @@ static void init_frame_blending(void)
++ /* Index of the oldest frame in the lcd-ghost history ring.
++  * Each blend_frames_lcd_ghost call advances it by one. The slot
++  * the index points to is overwritten with the current frame's
++@@ -1079,6 +1115,11 @@ static void init_frame_blending(void)
+           if (!allocate_video_buf_acc())
+              return;
+           break;
+@@ -66,7 +66,7 @@ index 61a2949..8f0e0aa 100644
+        case FRAME_BLEND_NONE:
+        default:
+           /* Error condition - cannot happen
+-@@ -494,6 +535,9 @@ static void init_frame_blending(void)
++@@ -1122,6 +1163,9 @@ static void init_frame_blending(void)
+        case FRAME_BLEND_LCD_GHOSTING_FAST:
+           blend_frames = blend_frames_lcd_ghost_fast;
+           return;
+@@ -76,7 +76,7 @@ index 61a2949..8f0e0aa 100644
+        case FRAME_BLEND_NONE:
+        default:
+           /* Error condition - cannot happen
+-@@ -568,6 +612,8 @@ static void check_frame_blend_variable(void)
++@@ -1233,6 +1277,8 @@ static void check_frame_blend_variable(void)
+           frame_blend_type = FRAME_BLEND_LCD_GHOSTING;
+        else if (!strcmp(var.value, "lcd_ghosting_fast"))
+           frame_blend_type = FRAME_BLEND_LCD_GHOSTING_FAST;
+@@ -86,10 +86,10 @@ index 61a2949..8f0e0aa 100644
+  
+     if (frame_blend_type == FRAME_BLEND_NONE)
+ diff --git a/libgambatte/libretro/libretro_core_options.h b/libgambatte/libretro/libretro_core_options.h
+-index ca5d896..e76c29f 100644
++index 84213f7..5fa72e7 100644
+ --- a/libgambatte/libretro/libretro_core_options.h
+ +++ b/libgambatte/libretro/libretro_core_options.h
+-@@ -471,10 +471,11 @@ struct retro_core_option_v2_definition option_defs_us[] = {
++@@ -612,10 +612,11 @@ struct retro_core_option_v2_definition option_defs_us[] = {
+        NULL,
+        NULL,
+        {
