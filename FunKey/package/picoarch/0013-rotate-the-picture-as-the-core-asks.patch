@@ -1,0 +1,103 @@
+picoarch: show vertical arcade games upright
+
+picoarch ignored RETRO_ENVIRONMENT_SET_ROTATION, which FB Alpha 2012 sends,
+and its patch 0004 removed MAME 2000's own rotation. Both came out sideways.
+The core's rotation now adds to the "Screen rotation" option. From plorpOS's
+picoarch fork (thwonp/picoarch bc7e893).
+
+diff --git a/core.c b/core.c
+index a03bc4f..a1269e9 100644
+--- a/core.c
++++ b/core.c
+@@ -422,8 +422,21 @@ static void set_directories(const char *core_name) {
+ 	PA_INFO("System dir: %s\n", system_dir);
+ }
+ 
++/* The core's own picture rotation, quarter turns CLOCKWISE (libretro sends
++ * them counter-clockwise): vertical arcade games, upright on the screen.
++ * The "Screen rotation" option turns it further. */
++int core_rotation = 0;
++
+ static bool pa_environment(unsigned cmd, void *data) {
+ 	switch(cmd) {
++	case RETRO_ENVIRONMENT_SET_ROTATION: { /* 1 */
++		const unsigned *rot = (const unsigned *)data;
++		if (!rot)
++			return false;
++		core_rotation = (4 - (*rot & 3)) & 3;
++		PA_INFO("Core rotation: %u (counter-clockwise quarter turns)\n", *rot);
++		break;
++	}
+ 	case RETRO_ENVIRONMENT_GET_OVERSCAN: { /* 2 */
+ 		bool *out = (bool *)data;
+ 		if (out)
+diff --git a/core.h b/core.h
+index f9aba54..02721ce 100644
+--- a/core.h
++++ b/core.h
+@@ -37,6 +37,7 @@ extern struct content *content;
+ extern struct cheats *cheats;
+ 
+ extern double sample_rate;
++extern int core_rotation;
+ extern double frame_rate;
+ extern double aspect_ratio;
+ extern unsigned audio_buffer_size_override;
+diff --git a/patches/mame2000/0004-disable-rotation.patch b/patches/mame2000/0004-disable-rotation.patch
+deleted file mode 100644
+index 6542142..0000000
+--- a/patches/mame2000/0004-disable-rotation.patch
++++ /dev/null
+@@ -1,17 +0,0 @@
+-diff --git a/src/driver.h b/src/driver.h
+-index eb3866d..47efd87 100644
+---- a/src/driver.h
+-+++ b/src/driver.h
+-@@ -480,9 +480,9 @@ struct GameDriver driver_##NAME =			\
+- 
+- /* monitor parameters to be used with the GAME() macro */
+- #define	ROT0	0x0000
+--#define	ROT90	(ORIENTATION_SWAP_XY|ORIENTATION_FLIP_X)	/* rotate clockwise 90 degrees */
+--#define	ROT180	(ORIENTATION_FLIP_X|ORIENTATION_FLIP_Y)		/* rotate 180 degrees */
+--#define	ROT270	(ORIENTATION_SWAP_XY|ORIENTATION_FLIP_Y)	/* rotate counter-clockwise 90 degrees */
+-+#define	ROT90	(ROT0)	/* rotate clockwise 90 degrees */
+-+#define	ROT180	(ROT0)	/* rotate 180 degrees */
+-+#define	ROT270	(ROT0)	/* rotate counter-clockwise 90 degrees */
+- #define	ROT0_16BIT		(ROT0|GAME_REQUIRES_16BIT)
+- #define	ROT90_16BIT		(ROT90|GAME_REQUIRES_16BIT)
+- #define	ROT180_16BIT	(ROT180|GAME_REQUIRES_16BIT)
+diff --git a/scale.c b/scale.c
+index 3bcf511..4e10545 100644
+--- a/scale.c
++++ b/scale.c
+@@ -832,8 +832,11 @@ void scale(unsigned w, unsigned h, size_t pitch, const void *src, void *dst)
+ 		prev.w = w; prev.h = h; prev.pitch = pitch;
+ 	}
+ 
++	/* The core's rotation (vertical arcade games), then the user's. */
++	int rotation = (rotate_display + core_rotation) & 3;
++
+ 	// ---- Normal (non-rotated) rendering ----
+-	if (!rotate_display) {
++	if (!rotation) {
+ 		// If requested, clear whole framebuffer once to avoid residues from previous modes/zooms.
+ 		if (need_full_clear) {
+ 			memset(dst, 0, (size_t)SCREEN_PITCH * (size_t)SCREEN_HEIGHT);
+@@ -847,7 +850,7 @@ void scale(unsigned w, unsigned h, size_t pitch, const void *src, void *dst)
+ 	}
+ 
+ 	// ----- Rotated rendering -----
+-	if (rotate_display != 0) {
++	if (rotation != 0) {
+ 		/* allocate tmpbuf with the actual framebuffer stride (bytes per line) to match scalers */
+ 		size_t needed = (size_t)SCREEN_PITCH * (size_t)SCREEN_HEIGHT; /* bytes */
+ 		if (tmp_size < needed) {
+@@ -869,7 +872,7 @@ void scale(unsigned w, unsigned h, size_t pitch, const void *src, void *dst)
+ 		scaler(w, h, pitch, src, tmpbuf);
+ 
+ 		/* Step 2 : apply selected rotation. tmpbuf uses SCREEN_PITCH stride so rotation functions must read with that stride. */
+-		switch (rotate_display) {
++		switch (rotation) {
+ 			case 1: // 90° CW
+ 				rotate_90cw(SCREEN_WIDTH, SCREEN_HEIGHT, (const uint16_t *)tmpbuf, (uint16_t *)dst);
+ 				break;
