@@ -1,0 +1,26 @@
+Do not wait for SATA power on boards without SATA
+
+CONFIG_SATAPWR is a Kconfig string that defaults to "", so it is always
+defined. board_init() only tested for that and then ran mdelay(500) on
+every start. Wait only when the string names a pin.
+
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -265,10 +265,13 @@
+ 
+ #ifdef CONFIG_SATAPWR
+ 	satapwr_pin = sunxi_name_to_gpio(CONFIG_SATAPWR);
+-	gpio_request(satapwr_pin, "satapwr");
+-	gpio_direction_output(satapwr_pin, 1);
+-	/* Give attached sata device time to power-up to avoid link timeouts */
+-	mdelay(500);
++	/* CONFIG_SATAPWR is an empty string on boards without SATA power */
++	if (satapwr_pin >= 0) {
++		gpio_request(satapwr_pin, "satapwr");
++		gpio_direction_output(satapwr_pin, 1);
++		/* Give attached sata device time to power-up to avoid link timeouts */
++		mdelay(500);
++	}
+ #endif
+ #ifdef CONFIG_MACPWR
+ 	macpwr_pin = sunxi_name_to_gpio(CONFIG_MACPWR);
