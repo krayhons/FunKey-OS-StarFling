@@ -3,8 +3,10 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 REBOOTING_FILE="/run/rebooting"
+POWEROFF_FLAG="/run/starfling-poweroff"
+APP_WAIT_STEPS=10	# of 0.1 s
 
 usage() {
     >&2 echo "Usage: ${SELF} schedule delay"
@@ -17,12 +19,23 @@ schedule_powerdown() {
 
     # Send USR1 signal to the running FunKey process to warn about
     # impending shutdown
-    kill -USR1 "$(pid print)" > /dev/null 2>&1
+    local app_pid="$(pid print 2>/dev/null)"
+    kill -USR1 "${app_pid}" > /dev/null 2>&1
 
     # Delay for the given grace period seconds to catch signal USR2.
     # If the signal is caught, then it means the running FunKey
     # process canceled this shutdown and will handle it by itself.
     sleep ${1}
+
+    # A process that does not handle USR1 is gone by now. One still there
+    # may be slow to cancel (busy, swapped out): powering off now would cut
+    # its save short, so give it a little longer.
+    local step=0
+    while [ -n "${app_pid}" ] && [ ${step} -lt ${APP_WAIT_STEPS} ] \
+	    && kill -0 "${app_pid}" 2>/dev/null; do
+	sleep 0.1
+	step=$((step + 1))
+    done
 
     # Delay expired, initiate final powerdown
     powerdown_now
@@ -34,8 +47,14 @@ handle_powerdown() {
 
 powerdown_now() {
 
-    # Sync before all else
-    sync
+    local uptime rest
+    read -r uptime rest < /proc/uptime
+
+    # Sync before all else, but do not keep the user waiting for the
+    # message until the SD card is done. No "wait" for it: ash's would also
+    # wait for children this process had before it became this script (an
+    # emulator's or RetroFE's), and poweroff syncs again anyway.
+    sync &
 
     # Notif fullscreen "Shutting down"
     notif set 0 "^^^^^^^^      SHUTTING DOWN...^^^^^^^^"
@@ -49,7 +68,9 @@ powerdown_now() {
     # Force Read Only 
     ro
 
-    # Poweroff
+    # Poweroff. The flag has init's first shutdown action,
+    # starfling-poweroff, do it without init's fixed waits
+    echo "${uptime}" > "${POWEROFF_FLAG}"
     poweroff
 }
 

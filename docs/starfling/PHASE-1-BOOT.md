@@ -299,8 +299,12 @@ phase item, logged in the backlog.
 
 ## Backlog (not in Phase 1)
 
-- Faster shutdown (upstream targets about 3 s); it affects how quickly
-  Instant Play can save.
+- Faster shutdown: done in scripts and BusyBox init (`DIVERGENCE.md`,
+  "Power-off"). On the Nano, from the power-off command to the next kernel
+  start (timed with a reboot in place of the power-off, so bootloader
+  included): about 4.75 s before, 1.6 s from the menu and 1.9 s from a game
+  after. With `/mnt/starfling-boot` present, each power-off adds its start and end uptime to
+  `poweroff.log` there; the time to write the savestate comes before it.
 - Earlier first pixel (draw a static frame from the kernel or U-Boot).
 - Per-core startup and savestate speed (Phases 2..n).
 - Emulators reopen their audio device when a USB-C dongle is plugged or

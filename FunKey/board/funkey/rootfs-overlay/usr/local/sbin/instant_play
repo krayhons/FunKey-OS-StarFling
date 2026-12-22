@@ -19,6 +19,21 @@ usage() {
     exit 1
 }
 
+# Print an argument in single quotes, followed by a space. sed costs a fork
+# and exec, so it only runs for the rare name with a quote in it.
+quote_arg() {
+    case "${1}" in
+	*"'"*)
+	    printf "'"
+	    printf %s "${1}" | sed "s/'/'\\\\''/g"
+	    printf "' "
+	    ;;
+	*)
+	    printf "'%s' " "${1}"
+	    ;;
+    esac
+}
+
 # Check number of arguments
 if [ ${#} -lt 1 ]; then
     usage
@@ -81,35 +96,20 @@ save)
     fi
     shift
 
-	# Get curent binary real path
-	bin=$(printf %s "$1" | sed "s/'/'\\\\''/g")
-    bin_name=$(basename "$bin")
-    bin_path="$(cat $PID_PATH)"/"$bin_name"
-
-	# Write quick load file args
-	echo -n "" > "${INSTANT_PLAY_FILE}"
-	printf "'" >> "${INSTANT_PLAY_FILE}"
-	echo -n "$bin_path" >> "${INSTANT_PLAY_FILE}"
-    printf "' " >> "${INSTANT_PLAY_FILE}"
+    # Get the current binary's real path
+    read -r bin_dir < "${PID_PATH}"
+    bin_path="${bin_dir}/${1##*/}"
     shift
 
-    while [ "$#" != "0" ]
-    do
-        printf "'" >> "${INSTANT_PLAY_FILE}"
-        printf %s "$1" | sed "s/'/'\\\\''/g" >> "${INSTANT_PLAY_FILE}"
-        printf "' " >> "${INSTANT_PLAY_FILE}"
-        shift
-    done
-
-    # Add the magic sauce to launch the process in background,
-    # record the PID into a file, wait for the process to
-    # terminate and erase the recorded PID
-    cat << EOF >> "${INSTANT_PLAY_FILE}"
-&
-pid record \$!
-wait \$!
-pid erase
-EOF
+    # Write quick load file args, then the magic sauce to launch the
+    # process in background, record the PID into a file, wait for the
+    # process to terminate and erase the recorded PID
+    {
+	for arg in "${bin_path}" "$@"; do
+	    quote_arg "${arg}"
+	done
+	printf '%s\n' '&' 'pid record $!' 'wait $!' 'pid erase'
+    } > "${INSTANT_PLAY_FILE}"
 
     # Now terminate gracefully
     exec powerdown now

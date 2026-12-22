@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 NOTIFICATION_DISPLAY=/sys/class/graphics/fb0/notification
 
 usage() { 

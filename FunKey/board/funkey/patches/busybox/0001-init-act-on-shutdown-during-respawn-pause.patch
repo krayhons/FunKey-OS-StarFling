@@ -1,0 +1,47 @@
+init: act on a shutdown request during the respawn pause
+
+After any child exits, init sleeps one second before it looks at signals
+again. "powerdown" always leaves it such a child, the background half of
+"notif set" that draws the shutdown message, so every power-off waited
+out that second. End the pause as soon as a halt, reboot or poweroff
+signal arrives; respawning is still limited to once a second.
+
+diff --git a/init/init.c b/init/init.c
+index 28775a6..d19066b 100644
+--- a/init/init.c
++++ b/init/init.c
+@@ -1004,6 +1004,25 @@ static void check_delayed_sigs(struct timespec *ts)
+ 	/* if (sig == SIGCHLD) do nothing */
+ }
+ 
++/* A one second pause that a halt, reboot or poweroff request ends at once.
++ * These signals are blocked here, so a plain sleep() would not notice them.
++ */
++static void sleep_unless_shutdown(void)
++{
++	static const struct timespec one_second = { .tv_sec = 1 };
++	sigset_t shutdown_sigset;
++	int sig;
++
++	sigemptyset(&shutdown_sigset);
++	sigaddset(&shutdown_sigset, SIGUSR1); /* halt */
++	sigaddset(&shutdown_sigset, SIGTERM); /* reboot */
++	sigaddset(&shutdown_sigset, SIGUSR2); /* poweroff */
++
++	sig = sigtimedwait(&shutdown_sigset, NULL, &one_second);
++	if (sig > 0)
++		halt_reboot_pwoff(sig);
++}
++
+ #if DEBUG_SEGV_HANDLER
+ static void handle_sigsegv(int sig, siginfo_t *info, void *ucontext)
+ {
+@@ -1209,7 +1228,7 @@ int init_main(int argc UNUSED_PARAM, char **argv)
+ 		}
+ 
+ 		/* Don't consume all CPU time - sleep a bit */
+-		sleep(1);
++		sleep_unless_shutdown();
+ 	} /* while (1) */
+ }
+ 
