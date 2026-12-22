@@ -24,6 +24,10 @@ what FunKey OS *is*, read
 [upstream's README](https://github.com/DrUm78/FunKey-OS/blob/rg_nano/README.md);
 this one covers only what Starling and StarFling add and how to install them.
 
+Thanks to [DrUm78](https://github.com/DrUm78), whose Custom OS brought FunKey OS
+to the RG Nano and still drives most of what is here, to the FunKey Project for
+FunKey OS itself, and to L-K-M for Starling.
+
 > ### ⚠️ Early days
 >
 > StarFling 0.1.0 is Starling 3.1.3 renamed. Stock Starling 3.1.3 has been

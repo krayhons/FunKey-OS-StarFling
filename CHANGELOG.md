@@ -5,6 +5,16 @@ headings are `## StarFling-X.Y.Z` — the tag name, exactly. Sections headed
 `## Starling-X.Y.Z` are the history of Starling, the fork StarFling is based
 on.
 
+## StarFling-1.0.0
+
+In preparation; the full notes are written with the release.
+
+- **Recovery has a StarFling boot logo**: the same star and name, with a tools
+  badge and the word RECOVERY. `.fwu` updates do not change Recovery, so it
+  arrives when a card is flashed with the full image.
+- **Credit:** the old Recovery logo named DrUm78's Custom OS. StarFling still
+  builds on DrUm78's FunKey OS for the RG Nano; the README says so.
+
 ## StarFling-0.1.0
 
 StarFling's first version: Starling 3.1.3, renamed. No behaviour changes.
