@@ -12,6 +12,7 @@ bootmark "rcS start"
 # StarFling boot logo, until the frontend or game draws. The kernel would
 # show its own only while its console is in front, which on this boot it
 # no longer is by the time the panel registers (~0.26 s, before rcS).
+# A symlink that starfling-boot-logo keeps on the chosen theme's image.
 BOOT_LOGO=/usr/share/starfling/boot-logo.rgb565
 [ -e /dev/fb0 ] && [ -f ${BOOT_LOGO} ] && cat ${BOOT_LOGO} > /dev/fb0
 
@@ -116,6 +117,8 @@ if [ -n "$late" ]; then
     (
 	sleep $LATE_DELAY_S
 	nice -n 19 sh -c 'for i; do $i start; done' late $late
+	# After a firmware update the logo is the default theme's again
+	nice -n 19 starfling-boot-logo
 	sleep $LATE_RENICE_S
 	renice -n 0 -p $(cat /var/run/low_bat_check.pid /var/run/system_stats.pid)
     ) >/dev/null 2>&1 &
