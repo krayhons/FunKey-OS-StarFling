@@ -93,12 +93,11 @@ endif
 # unix-armv7-hardfloat-neon, so the trimui ones are inert here and matter only
 # in that they apply.
 #
-# Two of the 0001-* tweaks do not apply to the pinned commits: gambatte's adds
-# an extra LCD ghosting mode, mednafen_pce_fast's adds a frameskip interval.
-# Drop those two rather than pin the cores to whatever older commit last
-# accepted them. Each is one optional knob; to restore one, rebase it.
+# One of the 0001-* tweaks does not apply to the pinned commits:
+# mednafen_pce_fast's, which adds a frameskip interval. Drop it rather than pin
+# the core to an older commit. It is one optional knob; to restore it, rebase
+# it. gambatte's is refreshed by picoarch patch 0011.
 define PICOARCH_DROP_STALE_CORE_PATCHES
-	rm -f $(@D)/patches/gambatte/0001-ghosting-fastest.patch
 	rm -f $(@D)/patches/mednafen_pce_fast/0001-frameskip-interval.patch
 endef
 PICOARCH_POST_EXTRACT_HOOKS += PICOARCH_DROP_STALE_CORE_PATCHES
