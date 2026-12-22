@@ -112,6 +112,9 @@ init_frontend() {
 		    wait $!
 		    pid erase
 
+		    # A theme change ends RetroFE: have the boot logo match
+		    starfling-boot-logo &
+
 		    # A frontend that exits has just written the only account of
 		    # why, and written it to tmpfs: /usr/games/log.txt points at
 		    # /tmp/retrofe.log, which the next power-on erases. That is

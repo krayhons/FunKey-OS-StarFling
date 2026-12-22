@@ -1,0 +1,88 @@
+#!/bin/sh
+
+# Make the boot logo follow the chosen theme (StarFling).
+#
+# rcS draws /usr/share/starfling/boot-logo.rgb565 before the share partition,
+# which holds the theme choice, is mounted. So the choice is applied ahead of
+# time: that file is a symlink to one of the images in boot-logos, and this
+# script points it at <theme>.rgb565, or at default.rgb565 for a theme
+# without its own. It runs when the frontend exits, as it does on a theme
+# change, and late in every boot, since a firmware update replaces the rootfs
+# and with it the symlink. With nothing to change it writes nothing.
+
+SELF=${SELF:-${0##*/}}
+
+source /usr/local/lib/mounts
+
+LOGO_DIR=/usr/share/starfling
+LOGO_LINK=${LOGO_DIR}/boot-logo.rgb565
+USER_DIR=/mnt/FunKey/.retrofe
+GAMES_DIR=/usr/games
+LOCK_DIR=/var/lock/boot_logo.lock
+REBOOTING_FILE=/run/rebooting
+CR=$(printf '\r')
+
+# Theme named by the layout.conf in $1, in THEME; fails if it is not installed
+read_theme() {
+    THEME=""
+    [ -r "${1}/layout.conf" ] || return 1
+    read -r THEME < "${1}/layout.conf"
+    THEME=${THEME%"${CR}"}
+    [ -n "${THEME}" ] || return 1
+    [ -d "${GAMES_DIR}/layouts/${THEME}" ] || [ -d "${USER_DIR}/layouts/${THEME}" ]
+}
+
+# Link target for the current theme, in WANTED. Same order as RetroFE: the
+# user's choice, then the default in the image.
+find_wanted() {
+    read_theme "${USER_DIR}" || read_theme "${GAMES_DIR}"
+    WANTED="boot-logos/${THEME}.rgb565"
+    [ -n "${THEME}" ] && [ -f "${LOGO_DIR}/${WANTED}" ] || WANTED=boot-logos/default.rgb565
+}
+
+is_current() {
+    [ "$(readlink "${LOGO_LINK}")" = "${WANTED}" ]
+}
+
+# Made under another name and renamed over the old one, so a power loss
+# leaves one of the two. / goes back to read-only only if it was before.
+apply_once() {
+    local was_ro=1 res=0
+    find_wanted
+    is_current && return 0
+    [ -f "${LOGO_DIR}/${WANTED}" ] || return 1
+
+    mount | grep -q "ext4 (rw" && was_ro=0
+    if [ ${was_ro} -eq 1 ]; then
+	rw || return 1
+    fi
+    ln -sf "${WANTED}" "${LOGO_LINK}.new" && mv -f "${LOGO_LINK}.new" "${LOGO_LINK}" || res=1
+    sync
+    if [ ${was_ro} -eq 1 ]; then
+	ro || res=1
+    fi
+    return ${res}
+}
+
+# Shutting down: the next boot catches up
+[ -f ${REBOOTING_FILE} ] && exit 0
+
+# Only one at a time. One that finds another running leaves the work to it:
+# the running one checks the theme again after it lets go.
+while mkdir ${LOCK_DIR} 2>/dev/null; do
+    # The card is lent to a computer: the choice cannot be read
+    if ! is_mounted /mnt; then
+	rmdir ${LOCK_DIR}
+	exit 0
+    fi
+    apply_once
+    res=$?
+    rmdir ${LOCK_DIR}
+    if [ ${res} -ne 0 ]; then
+	echo "${SELF}: cannot change the boot logo" >&2
+	exit 1
+    fi
+    find_wanted
+    is_current && exit 0
+done
+exit 0
