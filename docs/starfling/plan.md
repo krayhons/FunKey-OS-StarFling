@@ -33,7 +33,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D5 | Build host: WSL2 (Ubuntu 22.04 distro, repo on the WSL ext4 filesystem, not `/mnt/c`). | K |
 | D6 | Coding agent: Claude Code. Device in the loop through adb over USB, using Google's Windows `adb.exe` called from WSL2 (usbipd-win does not work with the RG Nano; `DEVLOOP.md` section 4), with K doing power cycles and phone-video timing. Serial is optional (see Phase 1 brief, "Measurement levels"). | K / plan |
 | D7 | Keep `.fwu` update compatibility and the `FunKey-` filename prefix (the installed firmware globs `/mnt/FunKey-*.fwu`). | plan |
-| D8 | Keep Recovery (`p1`) and the FN+START recovery entry working at all times. | plan |
+| D8 | Keep Recovery (`p1`) and the SELECT+START recovery entry working at all times. | plan |
 | D9 | **USB-C audio is required** (the RG Nano has no 3.5 mm jack). Keep it, but take it off the boot critical path: deferred loading, smarter detection, event-driven switching (task 1.5a). | K |
 | D10 | Reference core for the resume-to-game target: **GBA (gpsp)**. | K |
 | D11 | Plan approved 2026-10-22. Phase 0 done 2026-10-23; Phase 1 in progress since (see Status). | K |
@@ -149,7 +149,7 @@ is listed separately because every later phase depends on it.
   **Second failure (2026-10-23, task 1.1): reopened.** Installing the 1.1
   `.fwu` (auto-update at boot) completed, but the restart out of Recovery
   hung on an inverted (black/white swapped) boot logo with no text for over
-  15 minutes. After a power cycle, FN+START, USB UNMOUNT and EXIT RECOVERY,
+  15 minutes. After a power cycle, SELECT+START, USB UNMOUNT and EXIT RECOVERY,
   the new system booted normally; several later reboots, with and without
   boot timing, were fine. Recovery and U-Boot are unchanged from Starling
   3.1.3, so this is still upstream behaviour, now 2 failures in about 9

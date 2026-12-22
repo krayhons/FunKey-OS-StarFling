@@ -103,7 +103,7 @@ While `/mnt/adb` exists, keep these effects in mind:
   the flag set** until Phase 1 task 1.3 moves this off the boot path.
 
 To turn adb off: `adb shell rm /mnt/adb`, then power-cycle. If adb is not
-reachable, use Recovery (FN+START at power-on) → USB, delete `adb` from the
+reachable, use Recovery (SELECT+START at power-on) → USB, delete `adb` from the
 drive, then EXIT RECOVERY.
 
 ## 4. Reaching the device from WSL2 (Windows adb.exe)
@@ -178,11 +178,11 @@ the power button; you do the power cycles and the phone-video timing (see
 
 | Task | Command |
 |---|---|
-| Press buttons | `tools/starfling/nano-keys.sh MENU w500 DOWN DOWN A` (names: A B X Y L R START MENU FN UP DOWN LEFT RIGHT; `wNNN` waits NNN ms) |
+| Press buttons | `tools/starfling/nano-keys.sh MENU w500 DOWN DOWN A` (names: A B X Y L R START MENU SELECT UP DOWN LEFT RIGHT; `wNNN` waits NNN ms) |
 | Save the screen as a PNG | `tools/starfling/nano-shot.py out.png` |
 
 `nano-keys.sh` writes `KEYPRESS KEY_<letter>` lines to fkgpiod's fifo
-(`/tmp/fkgpiod.fifo`), which reach the menu or game like real presses. FN
+(`/tmp/fkgpiod.fifo`), which reach the menu or game like real presses. SELECT
 combinations that run commands (volume, brightness) are not keys; call the
 command instead (`volume up`). Presses reach SDL programs only while one owns
 the console, so they do nothing during a restart. A sequence that
@@ -205,7 +205,7 @@ On a spare card flashed with the stock Starling 3.1.3 image (or StarFling
 - [Y] D-pad and A/B respond; a game launches and exits back to the menu
 - [Y] Power off in a game, power on: the same game resumes
 - [Y] MENU → MOUNT USB shows the drive on Windows
-- [Y] FN+START at power-on enters Recovery; 
+- [Y] SELECT+START at power-on enters Recovery; 
 - [Y] EXIT RECOVERY boots normally (6 of 7 tries; the first try stayed in Recovery and needed a hard reset, the next 6 rebooted normally. Task 0.5)
 - [Y] With `/mnt/adb` set: `adb shell`, `adb push`, `rw`/`ro` all work from WSL2 (via Windows `adb.exe`, section 4; usbipd fails)
 - [Y] Note the card model; it becomes the Phase 1 reference card - Card is Kodak64g
@@ -265,7 +265,7 @@ These are warm reboots, not power-ons. On the kernel clock they match
 K's cold boots (menu accepts input 3.93 and 4.04 s vs a cold median of
 3.94 s), but they say nothing about pre-kernel time. If a boot hangs, the
 round stops there, without adb; K then deletes `autoround` and recreates
-`adb` over MOUNT USB (or FN+START → USB MOUNT).
+`adb` over MOUNT USB (or SELECT+START → USB MOUNT).
 
 ### Measurement round (K)
 

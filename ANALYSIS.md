@@ -252,7 +252,7 @@ Favorites. Small, uses only existing plumbing; the narrowing already rebuilds
 from playlists.
 
 ### 18. Random-favorite as a feature (was N2)
-Bare FN already launches a random game from the current list — inside
+Bare SELECT already launches a random game from the current list — inside
 Favorites that *is* "random favorite", undocumented. Cheap: document next to
 the button map. Flashy: a synthetic "Shuffle" row as the last entry of the
 Favorites list that launches a random favorite.
@@ -327,7 +327,7 @@ deliberately) or delete the asset.
 Broader than N5's "favorites get a screenshot on exit": `Launcher::run()`
 already executes `keymap rom '<path>'` before every launch, so recording the
 currently running ROM is one line in the `keymap` script; then `snapshot`
-(FN+UP, already wired to `fbgrab`) can *additionally* save
+(SELECT+UP, already wired to `fbgrab`) can *additionally* save
 `<romdir>/<name>.png` when none exists — and `media.artwork_front` already
 points at the ROM directory, so **playing a game once gives it cover art
 forever**, filling the wheel by use. Needs the marker cleared on launch

@@ -32,7 +32,7 @@ Behaviour that must not change: menu if powered off in a menu (RetroFE
 | Stage | What runs | Where it lives |
 |---|---|---|
 | BROM → SPL | Allwinner V3s boot ROM loads SPL from SD offset 8 KiB; SPL initialises DRAM (`CONFIG_DRAM_CLK=360`) | U-Boot built by the **Recovery** tree: `Recovery/board/funkey/uboot.config`, tarball `u-boot-FunKey-1.00` |
-| U-Boot | `bootdelay=0`. `bootcmd` runs `part list` (find bootable partition), `check_keys` (I2C probe + key read for FN+START → Recovery, `delay=1`), then `load` zImage and DTB from ext4 `/boot` on the flagged partition, `bootz` | Env: `FunKey/board/funkey/rootfs-overlay/etc/u-boot.env` (also baked in as default env) |
+| U-Boot | `bootdelay=0`. `bootcmd` runs `part list` (find bootable partition), `check_keys` (I2C probe + key read for SELECT+START → Recovery, `delay=1`), then `load` zImage and DTB from ext4 `/boot` on the flagged partition, `bootz` | Env: `FunKey/board/funkey/rootfs-overlay/etc/u-boot.env` (also baked in as default env) |
 | Kernel | DrUm78 `v1.0-rg-nano` tarball, **LZO** compressed, DTB `sun8i-v3s-funkey`. Cmdline: `console=ttyS0,115200 ... rootwait ... rootfstype=ext4 ... ro quiet`. Display is an **ST7789V over SPI via fbtft**, with fbcon and `CONFIG_LOGO=y`. Also built in: USB EHCI/OHCI host, MUSB OTG, USB audio, OSS emulation, SCSI/sd, SSD1307 OLED, PCF8563 RTC, `HIBERNATION` + `PM_DEBUG`, networking. `PRINTK_TIME=y` already | `FunKey/board/funkey/linux.config` (a 143-line defconfig fragment) |
 | init (sysinit) | BusyBox init. `inittab` sysinit: mount proc, `mount -a` (includes the FAT share on `/mnt`), `swapon -a`, symlinks, hostname, **syslogd, klogd**, then `rcS` | `rootfs-overlay/etc/inittab`, `etc/fstab` |
 | rcS (serial) | S01first_boot (`fw_printenv`, `hwclock`), S03rclocal, S04modules, **S10share** (USB gadget via configfs + `modprobe libcomposite`, ~20 `mkdir -p` of ROM/collection dirs every boot, `.fwu` check), S11gpio (fkgpiod), S12low-bat-check, S13system-stats, S20urandom, S40/S41/S42 network/dhcp/dropbear (skip unless `/mnt/usbnet`), S49audio (polling daemon), S50alsa-utils (`alsactl restore`), S52audioinit | `rootfs-overlay/etc/init.d/`, `usr/local/sbin/` |
@@ -111,7 +111,7 @@ do not simply add up.
 | **Userspace fast path**: start the frontend (or the Instant Play game) straight from a minimal init script instead of rcS → login → bash → `.profile`; move syslogd/klogd, low_bat_check, system_stats, audio daemon, `alsactl restore`, `hwclock`, urandom, dropbear checks to a background "late" stage; skip the ~20 `mkdir -p` calls unless a marker is missing | 0.5–1.2 s | Single-core Cortex-A7: every fork/exec of a shell tool is several ms. Volume restore must still run before audio is heard; low-battery shutdown must still start within a few seconds |
 | **RetroFE startup**: profile with timestamps; skip/flatten the splash; open the 4 MB CJK fallback font lazily (Starling 0017/0018 open it at startup and per font size); cache collection scans keyed on directory mtime (generalises Starling `ANALYSIS.md` item 1); defer `meta.db` open if not needed for the first screen; check theme image decode cost (RetroRoomCovers loads cover art) | 0.5–2.0 s | Depends heavily on library size and on which menu was last open. If the last menu was Favorites or a big system, restoring it triggers a full ROM-directory scan today |
 | **Kernel cmdline**: drop `console=ttyS0` in production builds (keep it in a debug variant), `loglevel=0`, preset `lpj=` if calibration shows in dmesg, keep `quiet` | 0.05–0.3 s | Any kernel print at 115200 baud costs ~87 µs per character |
-| **U-Boot**: check SPL/U-Boot MMC bus width and clock; avoid the ext4 path for kernel/DTB if measurably slow (e.g. one combined image or raw offset); trim the I2C key-check to a single read; silence console output | 0.1–0.4 s | Must keep FN+START → Recovery and the bootable-flag partition selection (Recovery's EXIT uses it) |
+| **U-Boot**: check SPL/U-Boot MMC bus width and clock; avoid the ext4 path for kernel/DTB if measurably slow (e.g. one combined image or raw offset); trim the I2C key-check to a single read; silence console output | 0.1–0.4 s | Must keep SELECT+START → Recovery and the bootable-flag partition selection (Recovery's EXIT uses it) |
 | (Gated) U-Boot **Falcon mode** (SPL boots the kernel directly) | 0.3–0.7 s | Recovery key logic would have to move into SPL. Only if still over target |
 | (Gated) **Snapshot resume** (boot by resuming a hibernation image of a system sitting at the menu) | could reach ~1.5–2 s to menu | 64 MB RAM, 128 MB swap on `p3`. High risk and complexity; an experiment, not a commitment |
 
@@ -248,7 +248,7 @@ phase item, logged in the backlog.
   needs a full image flash (or a `dd` to the card offset). Test on a spare card.
 - Measure first (pre-kernel time from Level 0). Only change what the numbers
   justify.
-- **Accept:** pre-kernel time ≤ 0.6 s; FN+START still enters Recovery;
+- **Accept:** pre-kernel time ≤ 0.6 s; SELECT+START still enters Recovery;
   Recovery's EXIT still returns to `p2`.
 
 ### 1.7 Instant Play resume path
@@ -274,7 +274,7 @@ phase item, logged in the backlog.
 - [ ] Cold boot to menu; last menu position restored
 - [ ] Power off in game → power on resumes the same game; exiting the game
       returns to the menu
-- [ ] FN+START at power-on enters Recovery; EXIT RECOVERY returns to normal
+- [ ] SELECT+START at power-on enters Recovery; EXIT RECOVERY returns to normal
 - [ ] MENU → MOUNT USB shows the drive on a PC; eject returns to the menu
 - [ ] Copy a `.fwu`, eject → update installs and keeps games, saves, favorites
 - [ ] Favorites: mark, unmark, enter Favorites, launch from Favorites
@@ -282,7 +282,7 @@ phase item, logged in the backlog.
 - [ ] Volume and brightness persist across reboot
 - [ ] Low battery shuts the device down cleanly
 - [ ] Theme change from the quick menu persists
-- [ ] Screenshot (FN+UP) and the statistics overlay work
+- [ ] Screenshot (SELECT+UP) and the statistics overlay work
 - [ ] USB-C audio dongle: present at boot, hot-plugged in menu, hot-plugged in
       game, and present on Instant Play resume
 - [ ] First boot on a freshly flashed card completes (resize, swap, share)
