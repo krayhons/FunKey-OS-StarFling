@@ -42,7 +42,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
 | D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
 
-## Status (updated 2026-12-21, after #47)
+## Status (updated 2026-12-21, after #58)
 
 Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
 reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
@@ -65,7 +65,7 @@ content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
 phone-video round is open.
 
-- **Merged:** #3, #4, #6-#56 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#58 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
@@ -75,14 +75,14 @@ phone-video round is open.
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
   was repaired with `fsck.fat`. Details in handoff 1.7.
-- **Slow starts (1.5 to 3.1 s, 14 of 383 boots):** caused by the SD card,
-  which at times adds 8 to 10 ms to every read. Evidence in handoff
-  1.3-2026-12-21-slow-starts. A test with another card is open.
-- **Next steps:** replace the reference card, flash a full image of
-  `master` to the new one, repeat the read test and run the 1.8 checklist
-  (changes since `5e00cf0` were tested as single files); phone-video round
-  for the pre-kernel time, then decide on 1.6 U-Boot; shorter amp warm-up;
-  rest of 1.5a.
+- **Slow starts (1.5 to 3.1 s, 14 of 383 boots): solved, the old 64 GB
+  card is at fault.** At times it adds 8 to 10 ms to every read. Two other
+  cards had no slow phase and 0 slow starts in 30. Details in handoff
+  1.3-2026-12-21-slow-starts.
+- **Next steps:** a good card of 16 GB or more as the new reference, with
+  the read test and a new menu median; rest of the 1.8 checklist;
+  phone-video round for the pre-kernel time, then decide on 1.6 U-Boot;
+  shorter amp warm-up; rest of 1.5a.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 
