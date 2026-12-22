@@ -5,6 +5,9 @@ be restored before one runs; Lua's garbage collector is held during a
 restore; states are checked for size, up to PICO-8's 2 MB of Lua memory
 instead of 1. From plorpOS's picoarch fork (thwonp/picoarch 952fa83).
 
+Upstream fake-08 had the setup for saving the Lua state commented out, so
+states held the screen and memory but no game. Those are now refused.
+
 diff --git a/patches/fake-08/0010-load-cart-in-load-game.patch b/patches/fake-08/0010-load-cart-in-load-game.patch
 new file mode 100644
 index 0000000..2729edf
@@ -151,10 +154,10 @@ index 0000000..32abeb1
 + 		return;
 diff --git a/patches/fake-08/0012-bound-lua-state.patch b/patches/fake-08/0012-bound-lua-state.patch
 new file mode 100644
-index 0000000..71e765a
+index 0000000..1623e59
 --- /dev/null
 +++ b/patches/fake-08/0012-bound-lua-state.patch
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,143 @@
 +diff --git a/platform/libretro/libretro.cpp b/platform/libretro/libretro.cpp
 +index cfc84ab..130b510 100644
 +--- a/platform/libretro/libretro.cpp
@@ -232,7 +235,7 @@ index 0000000..71e765a
 +     //read header
 +     char headerBuffer[SAVE_STATE_HEADER_SIZE];
 +     memcpy(&headerBuffer, data, SAVE_STATE_HEADER_SIZE);
-+@@ -693,12 +712,26 @@ EXPORT bool retro_unserialize(const void *data, size_t size)
++@@ -693,12 +712,27 @@ EXPORT bool retro_unserialize(const void *data, size_t size)
 + 
 +     size_t offset = SAVE_STATE_HEADER_SIZE;
 +     size_t luaStateSize;
@@ -245,8 +248,9 @@ index 0000000..71e765a
 +     if (log_cb) {
 +         log_cb(RETRO_LOG_INFO, "got lua state size %d\n", luaStateSize);
 +     }
-++    // Check every size the state claims before restoring any of it.
-++    if (luaStateSize > LUASTATEBUFFSIZE ||
+++    // Check every size the state claims before restoring any of it. A state
+++    // without Lua (all of them, before StarFling 1.0) has no game in it.
+++    if (luaStateSize == 0 || luaStateSize > LUASTATEBUFFSIZE ||
 ++        size - offset < luaStateSize + 2*sizeof(size_t) + sizeof(PicoRam) + sizeof(musicChannel)) {
 ++        return false;
 ++    }
