@@ -33,7 +33,7 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D5 | Build host: WSL2 (Ubuntu 22.04 distro, repo on the WSL ext4 filesystem, not `/mnt/c`). | K |
 | D6 | Coding agent: Claude Code. Device in the loop through adb over USB, using Google's Windows `adb.exe` called from WSL2 (usbipd-win does not work with the RG Nano; `DEVLOOP.md` section 4), with K doing power cycles and phone-video timing. Serial is optional (see Phase 1 brief, "Measurement levels"). | K / plan |
 | D7 | Keep `.fwu` update compatibility and the `FunKey-` filename prefix (the installed firmware globs `/mnt/FunKey-*.fwu`). | plan |
-| D8 | Keep Recovery (`p1`) and the FN+START recovery entry working at all times. | plan |
+| D8 | Keep Recovery (`p1`) and the SELECT+START recovery entry working at all times. | plan |
 | D9 | **USB-C audio is required** (the RG Nano has no 3.5 mm jack). Keep it, but take it off the boot critical path: deferred loading, smarter detection, event-driven switching (task 1.5a). | K |
 | D10 | Reference core for the resume-to-game target: **GBA (gpsp)**. | K |
 | D11 | Plan approved 2026-10-22. Phase 0 done 2026-10-23; Phase 1 in progress since (see Status). | K |
@@ -41,8 +41,9 @@ unmodified fork of Starling 3.1.3 at the start of Phase 0).
 | D13 | Baseline is StarFling 0.1.0 with the 1.1 instrumentation; reference game for the resume path is *Anguna - Warriors of Virtue.gba* on gpSP (handoff 1.2). | K |
 | D14 | Changes land as one PR per concern, merged to `master` by local `git merge --no-ff` ("Merge #N: ...") after CI and K's hand checks; each PR adds its row to `DIVERGENCE.md`. | plan |
 | D15 | RetroFE patch files are CRLF: move them between clones byte for byte, never with `git format-patch`/`git am` (CI fails "different line endings"; handoff 1.6). | plan |
+| D16 | One full build per batch: changes that are ready together share a branch and a PR, one commit per concern. Separate PRs only when one may have to wait. Refines D14. | K |
 
-## Status (updated 2026-12-21, after #58)
+## Status (updated 2026-12-22, after #70)
 
 Phase 0 is done. Phase 1 is in progress. Times are kernel clock, warm
 reboots, median of 5; "menu" = menu accepts input, "game" = `game exec`
@@ -62,15 +63,18 @@ The re-flashed card is the reference from now on (the old card was
 partly corrupt and laid out differently). With #33, a resumed game's
 content is loaded at ~1.49 s (GB) and ~1.55 s (GBA), bounded by the
 700 ms amp warm-up. Both D2 targets (<= 3.0 s) are met on the kernel
-clock. Pre-kernel time (U-Boot, power-on) is still unmeasured: the
-phone-video round is open.
+clock, but not yet from the button: on video the menu was fully drawn
+3.81 s after the click (card A, old bootloader). #61 has since taken 0.5 s
+off the bootloader; a cold start with it has not been filmed.
 
-- **Merged:** #3, #4, #6-#58 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#67, #69, #70 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
   USB headphone crackle fix, menu language option, GameBoy default theme, kernel probe waits,
-  lighter emulator cores).
+  lighter emulator cores, U-Boot without the SATA wait, faster power-off,
+  pinned cores, matching option lists, upright arcade games, SuperGrafx).
+- **Approved, waiting for CI:** #68 (PICO-8 saves), #71 (Recovery logo).
 - **Device:** the old card was corrupt and a backup carried it forward
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
@@ -79,10 +83,11 @@ phone-video round is open.
   card is at fault.** At times it adds 8 to 10 ms to every read. Two other
   cards had no slow phase and 0 slow starts in 30. Details in handoff
   1.3-2026-12-21-slow-starts.
-- **Next steps:** a good card of 16 GB or more as the new reference, with
-  the read test and a new menu median; rest of the 1.8 checklist;
-  phone-video round for the pre-kernel time, then decide on 1.6 U-Boot;
-  shorter amp warm-up; rest of 1.5a.
+- **Next steps:** merge #68 and #71, one full image from `master` on card B,
+  the release checks in handoff 1.8-2026-12-22, then release 1.0.0.
+- **After 1.0:** a good card of 16 GB or more as the new reference; a filmed
+  cold start with the new bootloader; a RetroFE that reads less; shorter amp
+  warm-up; rest of 1.5a; updating by copying a folder.
 - The latest handoff in `handoff/` is the source of truth for device state
   and open hand checks; this table is updated when a handoff lands.
 
@@ -144,7 +149,7 @@ is listed separately because every later phase depends on it.
   **Second failure (2026-10-23, task 1.1): reopened.** Installing the 1.1
   `.fwu` (auto-update at boot) completed, but the restart out of Recovery
   hung on an inverted (black/white swapped) boot logo with no text for over
-  15 minutes. After a power cycle, FN+START, USB UNMOUNT and EXIT RECOVERY,
+  15 minutes. After a power cycle, SELECT+START, USB UNMOUNT and EXIT RECOVERY,
   the new system booted normally; several later reboots, with and without
   boot timing, were fine. Recovery and U-Boot are unchanged from Starling
   3.1.3, so this is still upstream behaviour, now 2 failures in about 9

@@ -1,3 +1,7 @@
+picoarch: build mame2000 with its ARM assembly CPUs
+
+After plorpOS's picoarch fork (thwonp/picoarch).
+
 --- a/Makefile
 +++ b/Makefile
 @@ -76,6 +76,9 @@

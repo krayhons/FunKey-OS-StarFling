@@ -7,13 +7,90 @@ on.
 
 ## StarFling-1.0.0
 
-In preparation; the full notes are written with the release.
+StarFling's first full release: it starts and powers off much faster and plays
+more games properly.
 
-- **Recovery has a StarFling boot logo**: the same star and name, with a tools
-  badge and the word RECOVERY. `.fwu` updates do not change Recovery, so it
-  arrives when a card is flashed with the full image.
-- **Credit:** the old Recovery logo named DrUm78's Custom OS. StarFling still
-  builds on DrUm78's FunKey OS for the RG Nano; the README says so.
+**Flash the full image to get everything.** A `.fwu` update keeps games and
+saves on the card, but cannot change the bootloader or Recovery, so it leaves
+out the last 0.5 s of the faster start and the new Recovery logo.
+
+### Faster
+
+Measured on an RG Nano. The first two rows count from the start of the
+kernel, after restarts, on different SD cards; the bootloader and the power
+button's own 1 s delay come on top.
+
+| | 0.1.0 | 1.0.0 |
+|---|---:|---:|
+| Kernel start to a usable menu | 3.94 s | 1.34 s |
+| Kernel start to the emulator starting, on resume | 2.27 s | 0.72 s |
+| Bootloader | 1.32 s | 0.82 s |
+| Power-off from the menu, including a restart's reset | 4.7 to 4.8 s | 1.6 s |
+| Power-off in a game, including a restart's reset | 4.7 to 4.8 s | 1.9 s |
+
+From the click of the power button, the menu was fully drawn after 3.8 s on
+video, before the bootloader change.
+
+A worn or poor SD card can still make some starts slow. One 64 GB card did;
+two others never did in 30 starts.
+
+### Games
+
+All of these come from, or build on,
+[plorpOS's picoarch fork](https://github.com/thwonp/picoarch).
+
+- **PICO-8 saves work.** They used to leave out the game itself, so loading
+  one could not bring your progress back. This covers the quick menu and
+  powering off in a game. Older PICO-8 saves hold no progress to recover:
+  they are refused, and the game starts from the beginning.
+- **Vertical arcade games are upright** in FBA 2012 and MAME 2000. If you set
+  "Screen rotation" by hand for one of them, set it back to off.
+- **SuperGrafx games play**, as `.sgx` files (also zipped) in the
+  PCE-TurboGrafx folder.
+- **MAME 2000 mixes sound at the rate it is set to**, which makes Aliens 28%
+  faster. It also uses its ARM assembly CPUs now.
+- **Mega Drive, 32X, Sega CD, Master System and Game Gear** games use
+  picodrive's ARM assembly, which earlier builds left out.
+- **NES** games run 3 to 4% faster without support for HD texture packs.
+- **In-game option lists match the emulators.** PICO-8 and Lynx showed other
+  systems' options, and on GBA color correction and frame blending did the
+  opposite of what the menu said. Game Boy has its fastest ghosting mode back.
+
+### Menus and settings
+
+- **GameBoy is the default theme**, and its Favorites and Recently Played
+  pages match it.
+- **A chosen theme is kept** across firmware updates. The first update from
+  0.1.0 still resets it once.
+- **AUTO POWER OFF** (from plorpOS): after 1, 2, 5, 10 (default) or 30 minutes
+  without a key press in the menu, or never. It does not count during games.
+- **USB MODE** (after plorpOS): USB drive or adb, without editing files on the
+  card.
+- **LANGUAGE**: menus are in English only by default. The LANGUAGE page adds the
+  Chinese text back.
+- **Screenshots** are saved to `Screenshots` on the card, as in plorpOS. Old
+  ones move there with the first new one.
+
+### Sound
+
+- With USB-C headphones, sound setup no longer slows down a game that is
+  resumed at power-on.
+- The speaker amplifier stays off until something plays.
+
+### Look
+
+- StarFling has its own boot logo, in the GameBoy theme's greens when that
+  theme is chosen.
+- Recovery has the same logo with a tools badge and the word RECOVERY.
+
+### Thanks
+
+- [DrUm78](https://github.com/DrUm78/FunKey-OS), whose Custom OS brought FunKey
+  OS to the RG Nano. StarFling still builds on it; the old Recovery logo named
+  it.
+- [plorpOS](https://github.com/thwonp/plorpOS) by Eric Reinsmidt and Thwonp, for
+  the changes marked above.
+- L-K-M for Starling, and the FunKey Project for FunKey OS.
 
 ## StarFling-0.1.0
 

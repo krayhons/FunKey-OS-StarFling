@@ -1,7 +1,7 @@
 picoarch: leave out the Chinese when the menu is set to English only
 
-The choice is the presence of /mnt/FunKey/menu_english_only, set by the
-LANGUAGE page of RetroFE quick menu. Read once per game start.
+English only is the default. /mnt/FunKey/menu_chinese adds the Chinese; the
+LANGUAGE page of RetroFE's quick menu sets it. Read once per game start.
 
 diff --git a/funkey/fk_menu.c b/funkey/fk_menu.c
 index e3c93dc..65676dc 100644
@@ -20,10 +20,10 @@ index e3c93dc..65676dc 100644
  #define MENU_FONT_NAME_CJK          "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf"
  
 +/* The menu language choice, shared by the three copies of this menu: with this
-+ * file on the card the Chinese is left out, without it lines are bilingual.
++ * file on the card lines are bilingual, without it the Chinese is left out.
 + * RetroFE's LANGUAGE page creates and removes it; it can also be done by hand
 + * over USB. The path must be the same in all three copies. */
-+#define MENU_ENGLISH_ONLY_FILE      "/mnt/FunKey/menu_english_only"
++#define MENU_CHINESE_FILE           "/mnt/FunKey/menu_chinese"
 +
  /* A line has to fit the white zone background, not the screen. The background
   * PNG is MENU_BG_SQUARE_WIDTH across while the text is centred over the full
@@ -32,8 +32,8 @@ index e3c93dc..65676dc 100644
  static TTF_Font *menu_tier_latin_font[MENU_NB_FONT_TIERS] = {NULL};
  static TTF_Font *menu_tier_cjk_font[MENU_NB_FONT_TIERS] = {NULL};
  
-+/* Whether lines get their Chinese half. Read from MENU_ENGLISH_ONLY_FILE. */
-+static int menu_show_cjk = 1;
++/* Whether lines get their Chinese half. Read from MENU_CHINESE_FILE. */
++static int menu_show_cjk = 0;
 +
  /* Non-owning aliases of the two faces the menu opened before any of this. The
   * render helpers below are file-static free functions, so where these fonts are
@@ -57,7 +57,7 @@ index e3c93dc..65676dc 100644
  	if(!menu_small_info_font){
  		MENU_ERROR_PRINTF("ERROR in init_menu_SDL: Could not open menu font %s, %s\n", MENU_FONT_NAME_SMALL_INFO, SDL_GetError());
  	}
-+	menu_show_cjk = access(MENU_ENGLISH_ONLY_FILE, F_OK) != 0;
++	menu_show_cjk = access(MENU_CHINESE_FILE, F_OK) == 0;
 +
  	/* Warned about but not required: without these the menu is English only,
  	 * which is worse than the alternative and much better than no menu. */

@@ -3,7 +3,7 @@
 #
 #   tools/starfling/nano-keys.sh KEY...
 #
-# KEY is a button name (A B X Y L R START MENU FN UP DOWN LEFT RIGHT), a
+# KEY is a button name (A B X Y L R START MENU SELECT UP DOWN LEFT RIGHT), a
 # letter fkgpiod maps a button to (see /etc/fkgpiod.conf), or wNNN to wait
 # NNN ms. Each press is written to fkgpiod's fifo, which delivers it to the
 # running program as if the button had been pressed; 300 ms pass between
@@ -23,7 +23,7 @@ for k in "$@"; do
 	w[0-9]*) cmd="$cmd sleep $(awk "BEGIN{print ${k#w}/1000}");"; continue ;;
 	A|a) c=A ;; B|b) c=B ;; X|x) c=X ;; Y|y) c=Y ;;
 	L|l) c=M ;; R|r) c=N ;; START|start|s) c=S ;; MENU|menu|q) c=Q ;;
-	FN|fn|k) c=K ;; UP|up|u) c=U ;; DOWN|down|d) c=D ;;
+	SELECT|select|FN|fn|k) c=K ;; UP|up|u) c=U ;; DOWN|down|d) c=D ;;
 	LEFT|left) c=L ;; RIGHT|right) c=R ;;
 	[A-Z]) c=$k ;;
 	*) echo "unknown key: $k" >&2; exit 2 ;;
