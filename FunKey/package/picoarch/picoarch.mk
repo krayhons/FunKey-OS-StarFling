@@ -53,6 +53,7 @@ PICOARCH_CORES = \
 	mednafen_lynx \
 	mednafen_ngp \
 	mednafen_pce_fast \
+	mednafen_supergrafx \
 	mednafen_wswan \
 	pcsx_rearmed \
 	picodrive \
@@ -74,6 +75,7 @@ PICOARCH_CORE_REVISIONS = \
 	mednafen_lynx_REVISION=fcdefcfb3c11d6d2e71be076a5d3df2e88ab73ed \
 	mednafen_ngp_REVISION=a50d5ac288a81f2104ddf43195a4efdd15c72227 \
 	mednafen_pce_fast_REVISION=2e08e70fdb558ad865b738d48ffab5b03c4716e7 \
+	mednafen_supergrafx_REVISION=9c11dcd213a79d57d2c86313971631af801f2cdc \
 	mednafen_wswan_REVISION=4b01295838ea89e3f1355bbe4cb5cf98aa6108cd \
 	pcsx_rearmed_REVISION=e18c57469424764a191275868fa292da5899cb42 \
 	picodrive_REVISION=dbdec263599e9aed2a845899ee7e2c32ee74ef0c \
