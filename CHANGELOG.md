@@ -7,8 +7,8 @@ on.
 
 ## StarFling-1.0.0
 
-StarFling's first full release: it starts and powers off much faster, plays
-more games properly, and builds the same emulators every time.
+StarFling's first full release: it starts and powers off much faster and plays
+more games properly.
 
 **Flash the full image to get everything.** A `.fwu` update keeps games and
 saves on the card, but cannot change the bootloader or Recovery, so it leaves
@@ -36,6 +36,9 @@ two others never did in 30 starts.
 
 ### Games
 
+All of these come from, or build on,
+[plorpOS's picoarch fork](https://github.com/thwonp/picoarch).
+
 - **PICO-8 saves work.** They used to leave out the game itself, so loading
   one could not bring your progress back. This covers the quick menu and
   powering off in a game. Older PICO-8 saves hold no progress to recover:
@@ -52,8 +55,6 @@ two others never did in 30 starts.
 - **In-game option lists match the emulators.** PICO-8 and Lynx showed other
   systems' options, and on GBA color correction and frame blending did the
   opposite of what the menu said. Game Boy has its fastest ghosting mode back.
-- **Every build has the same emulators.** picoarch and its cores are built
-  from fixed versions instead of the newest ones of the day.
 
 ### Menus and settings
 
@@ -61,12 +62,14 @@ two others never did in 30 starts.
   pages match it.
 - **A chosen theme is kept** across firmware updates. The first update from
   0.1.0 still resets it once.
-- **AUTO POWER OFF**: after 1, 2, 5, 10 (default) or 30 minutes without a key
-  press in the menu, or never. It does not count during games.
-- **USB MODE**: USB drive or adb, without editing files on the card.
-- **LANGUAGE**: English with Chinese, or English only.
-- **Screenshots** are saved to `Screenshots` on the card. Old ones move there
-  with the first new one.
+- **AUTO POWER OFF** (from plorpOS): after 1, 2, 5, 10 (default) or 30 minutes
+  without a key press in the menu, or never. It does not count during games.
+- **USB MODE** (after plorpOS): USB drive or adb, without editing files on the
+  card.
+- **LANGUAGE**: menus are in English only by default. The LANGUAGE page adds the
+  Chinese text back.
+- **Screenshots** are saved to `Screenshots` on the card, as in plorpOS. Old
+  ones move there with the first new one.
 
 ### Sound
 
@@ -79,9 +82,15 @@ two others never did in 30 starts.
 - StarFling has its own boot logo, in the GameBoy theme's greens when that
   theme is chosen.
 - Recovery has the same logo with a tools badge and the word RECOVERY.
-- **Credit:** the old Recovery logo named DrUm78's Custom OS. StarFling still
-  builds on DrUm78's FunKey OS for the RG Nano; the README says so. Several
-  features and emulator fixes come from plorpOS.
+
+### Thanks
+
+- [DrUm78](https://github.com/DrUm78/FunKey-OS), whose Custom OS brought FunKey
+  OS to the RG Nano. StarFling still builds on it; the old Recovery logo named
+  it.
+- [plorpOS](https://github.com/thwonp/plorpOS) by Eric Reinsmidt and Thwonp, for
+  the changes marked above.
+- L-K-M for Starling, and the FunKey Project for FunKey OS.
 
 ## StarFling-0.1.0
 

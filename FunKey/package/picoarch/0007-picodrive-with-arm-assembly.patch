@@ -1,3 +1,7 @@
+picoarch: build picodrive with its ARM assembly
+
+After plorpOS's picoarch fork (thwonp/picoarch).
+
 --- a/Makefile
 +++ b/Makefile
 @@ -97,6 +97,9 @@
