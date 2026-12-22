@@ -1,0 +1,79 @@
+#!/bin/sh
+
+# StarFling: power off without BusyBox init's fixed waits. init runs this
+# as its first shutdown action (/etc/inittab), so it starts nothing new in
+# the meantime. It only acts on a power-off asked for by "powerdown", which
+# leaves POWEROFF_FLAG; for a reboot, or if the power-off below fails, it
+# returns and init shuts down the usual way.
+#
+# What it leaves out, and why that is safe here:
+# - init's sleep(1) after SIGTERM: this waits only until the processes are
+#   gone, up to the same second
+# - init's sleep(1) before the power-off: time for a serial console
+# - rcK: "powerdown" has made / read-only by now, so saving the mixer and
+#   random seed did nothing; the daemons it stops one by one get SIGTERM
+# - swapoff: it reads all swapped memory back only to drop it
+
+export PATH=/sbin:/usr/sbin:/bin:/usr/bin:/usr/local/sbin:/usr/local/bin
+
+POWEROFF_FLAG=/run/starfling-poweroff
+TIMING_DIR=/mnt/starfling-boot
+BACKING_STORE_FILE=/sys/kernel/config/usb_gadget/FunKey/functions/mass_storage.mmcblk0p4/lun.0/file
+TERM_WAIT_STEPS=20	# of 0.05 s
+UMOUNT_STEPS=10		# of 0.05 s
+
+[ -e "${POWEROFF_FLAG}" ] || exit 0
+
+source /usr/local/lib/mounts
+
+# Kernel threads and zombies have an empty command line
+processes_left() {
+    local dir pid cmdline
+    for dir in /proc/[0-9]*; do
+	pid="${dir#/proc/}"
+	[ "${pid}" = 1 ] || [ "${pid}" = "$$" ] && continue
+	cmdline=""
+	read -r cmdline 2>/dev/null < "${dir}/cmdline"
+	[ -n "${cmdline}" ] && return 0
+    done 2>/dev/null
+    return 1
+}
+
+# Signals to -1 reach everything but init and this shell. Login shells
+# ignore SIGTERM, but not SIGHUP.
+kill -TERM -1
+kill -HUP -1
+step=0
+while [ ${step} -lt ${TERM_WAIT_STEPS} ] && processes_left; do
+    sleep 0.05
+    step=$((step + 1))
+done
+kill -KILL -1 2>/dev/null	# fails when nothing is left
+
+# With /mnt/starfling-boot present: uptime at the start of "powerdown" and
+# now, in seconds
+if is_mounted /mnt && [ -d "${TIMING_DIR}" ]; then
+    read -r started < "${POWEROFF_FLAG}"
+    read -r now rest < /proc/uptime
+    echo "${started} ${now}" >> "${TIMING_DIR}/poweroff.log"
+fi
+
+# Take the share partition back from a USB host
+[ -e "${BACKING_STORE_FILE}" ] && echo > "${BACKING_STORE_FILE}"
+
+# The last OPK is a file on /mnt, so it goes first. A killed process can
+# take a moment to let go of its files.
+is_mounted /opk && umount /opk
+step=0
+while is_mounted /mnt && ! umount /mnt 2>/dev/null; do
+    step=$((step + 1))
+    if [ ${step} -ge ${UMOUNT_STEPS} ]; then
+	mount /mnt -o remount,ro
+	break
+    fi
+    sleep 0.05
+done
+mount / -o remount,ro
+
+# Syncs first
+poweroff -f

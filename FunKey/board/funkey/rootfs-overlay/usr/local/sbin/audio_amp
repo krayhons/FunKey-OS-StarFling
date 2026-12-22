@@ -3,7 +3,7 @@
 # Uncomment the following line to get debug info
 #set -x
 
-SELF="$(basename ${0})"
+SELF="${0##*/}"
 SYSTEM_GPIO="/sys/class/gpio"
 
 # Power Audio Amplifier enable GPIO (('F' - 'A') * 32 + 6 = 166)

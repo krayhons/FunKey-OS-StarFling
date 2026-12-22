@@ -35,6 +35,8 @@ null::sysinit:/bin/sh -c "nice -n 19 /usr/local/sbin/starfling-early-background 
 #::ctrlaltdel:/sbin/reboot
 
 # Stuff to do before rebooting
+# Powers off by itself after "powerdown"; does nothing otherwise
+::shutdown:/usr/local/sbin/starfling-poweroff
 ::shutdown:/etc/init.d/rcK
 ::shutdown:/sbin/swapoff -a
 ::shutdown:/bin/umount -r /
