@@ -1,6 +1,6 @@
 [![Build](https://github.com/krayhons/FunKey-OS-StarFling/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/krayhons/FunKey-OS-StarFling/actions/workflows/build.yml?query=branch%3Amaster)
 
-# StarFling 0.1.0
+# StarFling 1.0.0
 
 **FunKey OS for the [Anbernic RG Nano](https://anbernic.com/), tuned for fast
 boot, with Favorites.**
@@ -64,9 +64,9 @@ StarFling's filenames therefore carry the console, the version and the fork:
 
 | File | What it is |
 | --- | --- |
-| `FunKey-sdcard-StarFling-0.1.0-RG_Nano.img` | Full SD card image — installs StarFling, erasing the card |
-| `FunKey-rootfs-StarFling-0.1.0-RG_Nano.fwu` | Firmware update — replaces the OS in place, keeping games and saves |
-| `FunKey-sdk-StarFling-0.1.0.tar.gz` | Cross-toolchain, only needed to build software *for* the console |
+| `FunKey-sdcard-StarFling-1.0.0-RG_Nano.img` | Full SD card image — installs StarFling, erasing the card |
+| `FunKey-rootfs-StarFling-1.0.0-RG_Nano.fwu` | Firmware update — replaces the OS in place, keeping games and saves |
+| `FunKey-sdk-StarFling-1.0.0.tar.gz` | Cross-toolchain, only needed to build software *for* the console |
 
 The `FunKey-` prefix is not decoration and must not be removed: the console
 finds an update by globbing `/mnt/FunKey-*.fwu`, and that glob runs from the
@@ -117,7 +117,7 @@ plain text label; `tools/gen-favorites-artwork.py` generates one.
 Write the `.img` to an SD card — this erases everything on the card:
 
 ```bash
-sudo dd if=FunKey-sdcard-StarFling-0.1.0-RG_Nano.img of=/dev/sdX bs=4M conv=fsync status=progress
+sudo dd if=FunKey-sdcard-StarFling-1.0.0-RG_Nano.img of=/dev/sdX bs=4M conv=fsync status=progress
 ```
 
 > **Check `/dev/sdX` twice.** Naming one of your own disks here destroys it.
@@ -156,7 +156,7 @@ Replaces the OS only — games, saves and favorites are kept.
 1. Connect the console to your computer over USB.
 2. In the launcher press **MENU**, go to **USB MODE**, choose **USB DRIVE** and
    press **A**.
-3. Copy `FunKey-rootfs-StarFling-0.1.0-RG_Nano.fwu` onto the drive that appears.
+3. Copy `FunKey-rootfs-StarFling-1.0.0-RG_Nano.fwu` onto the drive that appears.
 4. **Eject the drive on your computer**, then press **A** twice on the console.
 
 Ejecting first matters: unmounting is what starts the flash, so a copy your

@@ -1,9 +1,9 @@
 NAME="StarFling"
-VERSION="0.1.0 (Anbernic RG Nano)"
+VERSION="1.0.0 (Anbernic RG Nano)"
 ID=funkey
 ID_LIKE=buildroot
-PRETTY_NAME="StarFling 0.1.0 — FunKey OS with Favorites, for the Anbernic RG Nano"
-VERSION_ID="0.1.0"
+PRETTY_NAME="StarFling 1.0.0 — FunKey OS with Favorites, for the Anbernic RG Nano"
+VERSION_ID="1.0.0"
 HOME_URL="https://github.com/krayhons/FunKey-OS-StarFling"
 SUPPORT_URL="https://github.com/krayhons/FunKey-OS-StarFling/issues"
 BUG_REPORT_URL="https://github.com/krayhons/FunKey-OS-StarFling/issues"
