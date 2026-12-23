@@ -1,38 +1,45 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Something in StarFling doesn't work as it should
 title: ''
-labels: ''
+labels: bug
 assignees: ''
 
 ---
 
-**Describe the bug**
-A clear and concise description of what the bug is.
+<!-- StarFling is only for the Anbernic RG Nano. Fill in what you can.
+     Please don't attach games or BIOS files. -->
 
-**To Reproduce**
-Steps to reproduce the behavior:
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+**What happened?**
 
-**Expected behavior**
-A clear and concise description of what you expected to happen.
 
-**Screenshots**
-If applicable, add screenshots to help explain your problem.
+**What did you expect instead?**
 
-**Desktop (please complete the following information):**
- - OS: [e.g. iOS]
- - Browser [e.g. chrome, safari]
- - Version [e.g. 22]
 
-**Smartphone (please complete the following information):**
- - Device: [e.g. iPhone6]
- - OS: [e.g. iOS8.1]
- - Browser [e.g. stock browser, safari]
- - Version [e.g. 22]
+**How can we make it happen again?**
+1.
+2.
+3.
 
-**Additional context**
-Add any other context about the problem here.
+**Does it happen every time?**
+<!-- Every time, sometimes, or only once. -->
+
+
+**Your setup**
+- StarFling version: <!-- In the name of the file you installed, such as 1.0.0. -->
+- How you installed it: <!-- Full image (.img) or update file (.fwu). If you updated, what was on the card before? -->
+- SD card brand and size:
+- Theme, if you changed it:
+
+**If it's about a game**
+- System: <!-- Such as Game Boy Advance or PS1. -->
+- Game and file type: <!-- Such as .zip, .gba or .chd. -->
+- Do other games on that system work?
+
+**If it won't start, or starts slowly**
+- What is the last thing you see on the screen?
+- Does it start with a different SD card?
+- Does Recovery open? <!-- Hold SELECT + START while turning it on. -->
+
+**Photos or screenshots**
+<!-- SELECT + UP saves a screenshot to the Screenshots folder on the card. -->
