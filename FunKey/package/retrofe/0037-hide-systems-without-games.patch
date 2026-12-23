@@ -1,0 +1,408 @@
+RetroFE: leave systems without games out of the main menu
+
+Looking into every system's folder at startup took 0.16 s on a slow card,
+so the empty systems are kept in empty_systems.txt in RetroFE's folder on
+the share partition, and startup looks again only at those. All are looked at
+once per start while the menu is idle, and after a computer has had the
+card; if the menu then has the wrong systems, RetroFE starts again.
+
+diff --git a/RetroFE/Source/CMakeLists.txt b/RetroFE/Source/CMakeLists.txt
+index 380e172..5147d97 100755
+--- a/RetroFE/Source/CMakeLists.txt
++++ b/RetroFE/Source/CMakeLists.txt
+@@ -134,6 +134,7 @@ set(RETROFE_HEADERS
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfo.h"
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfoBuilder.h"
+ 	"${RETROFE_DIR}/Source/Collection/Item.h"
++	"${RETROFE_DIR}/Source/Collection/EmptySystems.h"
+ 	"${RETROFE_DIR}/Source/Collection/RecentlyPlayed.h"
+ 	"${RETROFE_DIR}/Source/Menu/LastPlace.h"
+ 	"${RETROFE_DIR}/Source/Collection/MenuParser.h"
+@@ -192,6 +193,7 @@ set(RETROFE_SOURCES
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfo.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfoBuilder.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/Item.cpp"
++	"${RETROFE_DIR}/Source/Collection/EmptySystems.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/RecentlyPlayed.cpp"
+ 	"${RETROFE_DIR}/Source/Menu/LastPlace.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/MenuParser.cpp"
+diff --git a/RetroFE/Source/Collection/EmptySystems.cpp b/RetroFE/Source/Collection/EmptySystems.cpp
+new file mode 100644
+index 0000000..10f31fa
+--- /dev/null
++++ b/RetroFE/Source/Collection/EmptySystems.cpp
+@@ -0,0 +1,232 @@
++/* This file is part of RetroFE.
++ *
++ * RetroFE is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * RetroFE is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with RetroFE.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#include "EmptySystems.h"
++#include "CollectionInfo.h"
++#include "Item.h"
++#include "../Database/Configuration.h"
++#include "../Utility/Log.h"
++#include "../Utility/Utils.h"
++#include <cstdio>
++#include <dirent.h>
++#include <fstream>
++#include <map>
++#include <sstream>
++#include <sys/stat.h>
++#include <vector>
++
++struct System
++{
++    std::string name;
++    std::string path;
++    std::string extensions;
++    bool subfolders;
++};
++
++typedef std::map<std::string, System> Systems_T;
++
++static std::vector<std::string> names;  /* all entries of the main menu */
++static std::set<std::string> hidden;    /* those left out of it */
++static Systems_T listed;                /* the empty ones as in the file */
++static bool fileRead = false;
++
++static std::string listFile()
++{
++    return Utils::combinePath(Configuration::userPath, "empty_systems.txt");
++}
++
++/* The same rules as CollectionInfoBuilder::ImportRomDirectory(), but it stops
++ * at the first game */
++static bool hasGames(const std::string &path, const std::vector<std::string> &extensions, bool subfolders)
++{
++    DIR *dp = opendir(path.c_str());
++    if(dp == NULL) return false;
++
++    bool found = false;
++    struct dirent *entry;
++    while(!found && (entry = readdir(dp)) != NULL)
++    {
++        const std::string file = entry->d_name;
++        if(file == "." || file == "..") continue;
++        if(subfolders)
++        {
++            bool folder = entry->d_type == DT_DIR;
++            struct stat info;
++            if(entry->d_type == DT_UNKNOWN)
++            {
++                folder = stat(Utils::combinePath(path, file).c_str(), &info) == 0 && S_ISDIR(info.st_mode);
++            }
++            if(folder)
++            {
++                found = hasGames(Utils::combinePath(path, file), extensions, subfolders);
++                continue;
++            }
++        }
++        if(file[0] == '.') continue;
++        for(size_t i = 0; i < extensions.size() && !found; ++i)
++        {
++            const std::string &extension = extensions[i];
++            found = file.size() > extension.size()
++                 && file.compare(file.size() - extension.size(), extension.size(), extension) == 0;
++        }
++    }
++    closedir(dp);
++    return found;
++}
++
++static bool hasGames(const System &system)
++{
++    std::vector<std::string> extensions, paths;
++    std::string token;
++    std::istringstream extensionStream(system.extensions), pathStream(system.path);
++    while(std::getline(extensionStream, token, ',')) if(!token.empty()) extensions.push_back(token);
++    while(std::getline(pathStream, token, ';')) paths.push_back(token);
++    for(size_t i = 0; i < paths.size(); ++i)
++    {
++        if(hasGames(paths[i], extensions, system.subfolders)) return true;
++    }
++    return false;
++}
++
++/* False for entries that are not a folder of games, such as Favorites */
++static bool getSystem(Configuration &conf, const std::string &name, System &system)
++{
++    system.name = name;
++    system.subfolders = false;
++    if(!conf.getProperty("collections." + name + ".list.extensions", system.extensions)) return false;
++    (void)conf.getProperty("collections." + name + ".list.romHierarchy", system.subfolders);
++    conf.getCollectionAbsolutePath(name, system.path);
++    return true;
++}
++
++/* One line per empty system: name, subfolders, extensions and path, separated
++ * by tabs. It holds all that is needed to look again, so that startup does not
++ * have to read each system's settings. */
++static bool readFile()
++{
++    std::ifstream stream(listFile().c_str());
++    if(!stream.good()) return false;
++    std::string line;
++    while(std::getline(stream, line))
++    {
++        std::istringstream fields(line);
++        System system;
++        std::string subfolders;
++        if(std::getline(fields, system.name, '\t') && std::getline(fields, subfolders, '\t')
++           && std::getline(fields, system.extensions, '\t') && std::getline(fields, system.path))
++        {
++            system.subfolders = subfolders == "1";
++            listed[system.name] = system;
++        }
++    }
++    return true;
++}
++
++static void writeFile(const Systems_T &empty)
++{
++    bool same = fileRead && empty.size() == listed.size();
++    for(Systems_T::const_iterator it = empty.begin(); same && it != empty.end(); ++it)
++    {
++        Systems_T::const_iterator old = listed.find(it->first);
++        same = old != listed.end() && old->second.path == it->second.path
++            && old->second.extensions == it->second.extensions && old->second.subfolders == it->second.subfolders;
++    }
++    if(same) return;
++
++    const std::string file = listFile(), newFile = file + ".new";
++    std::ofstream stream(newFile.c_str());
++    for(Systems_T::const_iterator it = empty.begin(); it != empty.end(); ++it)
++    {
++        const System &system = it->second;
++        stream << system.name << '\t' << (system.subfolders ? 1 : 0) << '\t' << system.extensions << '\t' << system.path << '\n';
++    }
++    stream.close();
++    if(!stream.good() || rename(newFile.c_str(), file.c_str()) != 0)
++    {
++        Logger::write(Logger::ZONE_WARNING, "EmptySystems", "Could not write \"" + file + "\"");
++        remove(newFile.c_str());
++        return;
++    }
++    listed = empty;
++    fileRead = true;
++}
++
++static Systems_T findEmpty(Configuration &conf)
++{
++    Systems_T empty;
++    for(size_t i = 0; i < names.size(); ++i)
++    {
++        System system;
++        if(getSystem(conf, names[i], system) && !hasGames(system)) empty[system.name] = system;
++    }
++    return empty;
++}
++
++void EmptySystems::filter(Configuration &conf, CollectionInfo *menu)
++{
++    names.clear();
++    hidden.clear();
++    for(size_t i = 0; i < menu->items.size(); ++i) names.push_back(menu->items[i]->name);
++
++    fileRead = fileRead || readFile();
++    if(!fileRead) writeFile(findEmpty(conf));
++
++    std::vector<Item *> shown;
++    for(size_t i = 0; i < menu->items.size(); ++i)
++    {
++        Item *item = menu->items[i];
++        Systems_T::const_iterator it = listed.find(item->name);
++        if(it != listed.end() && !hasGames(it->second))
++        {
++            hidden.insert(item->name);
++            delete item;
++        }
++        else
++        {
++            shown.push_back(item);
++        }
++    }
++    menu->items.swap(shown);
++}
++
++void EmptySystems::check(Configuration &conf)
++{
++    static size_t next = 0;
++    static Systems_T empty;
++    if(next > names.size()) return;
++    if(next < names.size())
++    {
++        System system;
++        if(getSystem(conf, names[next], system) && !hasGames(system)) empty[system.name] = system;
++    }
++    else
++    {
++        writeFile(empty);
++    }
++    ++next;
++}
++
++bool EmptySystems::menuOutdated(Configuration &conf)
++{
++    const Systems_T empty = findEmpty(conf);
++    writeFile(empty);
++    if(empty.size() != hidden.size()) return true;
++    for(Systems_T::const_iterator it = empty.begin(); it != empty.end(); ++it)
++    {
++        if(!hidden.count(it->first)) return true;
++    }
++    return false;
++}
+diff --git a/RetroFE/Source/Collection/EmptySystems.h b/RetroFE/Source/Collection/EmptySystems.h
+new file mode 100644
+index 0000000..7b2f29d
+--- /dev/null
++++ b/RetroFE/Source/Collection/EmptySystems.h
+@@ -0,0 +1,38 @@
++/* This file is part of RetroFE.
++ *
++ * RetroFE is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * RetroFE is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with RetroFE.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <set>
++#include <string>
++
++class CollectionInfo;
++class Configuration;
++
++/* Systems without games are left out of the main menu (StarFling). Looking
++ * into every system's folder takes too long at startup, so the empty ones are
++ * kept in empty_systems.txt, and only those are looked at again then: a system
++ * that has got games shows up at once. One that has lost its last game is
++ * found by check(), while the menu is idle, and is gone at the next start. */
++class EmptySystems
++{
++public:
++    /* Take the empty systems out of the main menu's items */
++    static void filter(Configuration &conf, CollectionInfo *menu);
++    /* Look at one system per call, until all have been looked at once */
++    static void check(Configuration &conf);
++    /* Look at all systems now; true if the menu should show others */
++    static bool menuOutdated(Configuration &conf);
++};
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index f3693dc..230d6d5 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -855,6 +855,15 @@ void MenuMode::toggle_usb_mode(){
+ 	}
+ }
+ 
++static bool card_was_lent = false;
++
++/* True once after a computer has had the card: its games may have changed */
++bool MenuMode::cardWasLent(){
++	const bool lent = card_was_lent;
++	card_was_lent = false;
++	return lent;
++}
++
+ /* A on the USB MODE page: lend the card to the computer, or take it back. The
+  * cable may have been plugged in after the menu opened, and a switch from adb
+  * takes a few seconds, so look for the computer for a while. */
+@@ -872,6 +881,7 @@ void MenuMode::toggle_usb_sharing(){
+ 		}
+ 	}
+ 	if(Utils::executeRawPath(usb_sharing?SHELL_CMD_SHARE_STOP:SHELL_CMD_SHARE_START)){
++		card_was_lent = card_was_lent || usb_sharing;
+ 		usb_sharing = !usb_sharing;
+ 	}
+ 	else{
+diff --git a/RetroFE/Source/Menu/MenuMode.h b/RetroFE/Source/Menu/MenuMode.h
+index b35c785..de15655 100755
+--- a/RetroFE/Source/Menu/MenuMode.h
++++ b/RetroFE/Source/Menu/MenuMode.h
+@@ -72,6 +72,7 @@ public:
+     static int      launch( );
+     static void     stop( );
+     static int      autoPowerOffMinutes( );
++    static bool     cardWasLent( );
+ 
+     /*static SDL_Surface * draw_screen;
+ 
+diff --git a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
+index 6c149fb..0ff1c70 100755
+--- a/RetroFE/Source/RetroFE.cpp
++++ b/RetroFE/Source/RetroFE.cpp
+@@ -20,6 +20,7 @@
+ #include "Collection/CollectionInfo.h"
+ #include "Database/Configuration.h"
+ #include "Collection/Item.h"
++#include "Collection/EmptySystems.h"
+ #include "Collection/RecentlyPlayed.h"
+ #include "Execute/Launcher.h"
+ #include "Menu/Menu.h"
+@@ -76,6 +77,7 @@
+  * the card well after boot, off the path to the first menu frame. */
+ #define AUTO_POWEROFF_CHECK_MS      1000
+ #define AUTO_POWEROFF_FIRST_READ_MS 10000
++#define EMPTY_SYSTEMS_CHECK_MS      10000   /* also well after boot */
+ static Uint32 last_activity_ms = 0;
+ 
+ static void note_activity( )
+@@ -508,6 +510,10 @@ void RetroFE::run( )
+                             BootMark::mark( "menu accepts input" );
+                             menuIdleMarked = true;
+                         }
++                        if ( state == RETROFE_IDLE && SDL_GetTicks( ) > EMPTY_SYSTEMS_CHECK_MS )
++                        {
++                            EmptySystems::check( config_ );
++                        }
+                         Item *placeItem = currentPage_->getSelectedItem( );
+                         if ( placeItem )
+                         {
+@@ -1081,6 +1087,11 @@ void RetroFE::run( )
+             if(res == MENU_RETURN_EXIT){
+                 state = RETROFE_QUIT_REQUEST;
+             }
++            else if ( MenuMode::cardWasLent( ) && EmptySystems::menuOutdated( config_ ) )
++            {
++                // Start again with the new list of systems, at the same place
++                state = RETROFE_QUIT_REQUEST;
++            }
+             else{
+                 state = RETROFE_IDLE;
+             }
+@@ -1716,6 +1727,14 @@ CollectionInfo *RetroFE::getCollection(std::string collectionName)
+     MenuParser mp;
+     mp.buildMenuItems( collection, menuSort);
+ 
++    // Before the playlists, which point to the items
++    std::string mainMenu = "Main";
++    config_.getProperty( "firstCollection", mainMenu );
++    if ( collectionName == mainMenu )
++    {
++        EmptySystems::filter( config_, collection );
++    }
++
+     cib.addPlaylists( collection );
+ 
+     // A collection assembled purely from .sub files -- the Favorites menu entry

@@ -74,7 +74,8 @@ minutes.
   write `images/FunKey-sdcard-StarFling-*-RG_Nano.img` to the card from Windows
   with balenaEtcher. This erases the card. Copy it to Windows first, for
   example `cp images/*.img /mnt/c/Users/<you>/Downloads/`.
-- **Update** (rootfs and kernel only, keeps games and saves): MENU → MOUNT USB,
+- **Update** (rootfs and kernel only, keeps games and saves): MENU → USB MODE →
+  USB DRIVE → A,
   copy `images/FunKey-rootfs-StarFling-*-RG_Nano.fwu` to the drive, eject.
   This needs mass storage, which is off while adb is on (see below).
 
@@ -87,7 +88,7 @@ adb is turned on by an empty file named `adb` at the root of the share drive
 (`/mnt/adb` on the device). At boot, `usb_gadget` sees it and starts `adb`
 instead of the mass-storage gadget.
 
-1. MENU → MOUNT USB, and open the drive in Windows.
+1. MENU → USB MODE → USB DRIVE → A, and open the drive in Windows.
 2. Create an empty file named exactly `adb`, with no extension. Explorer hides
    extensions by default and will create `adb.txt`, so use PowerShell:
    `New-Item E:\adb -ItemType File` (replace `E:` with the drive letter).
@@ -96,7 +97,7 @@ instead of the mass-storage gadget.
 While `/mnt/adb` exists, keep these effects in mind:
 
 - **No mass storage.** The adb gadget (`ADB+CDC`) replaces the mass-storage
-  gadget, so MOUNT USB will not show the drive on the PC. Use `adb push`/`pull`
+  gadget, so there is no drive to mount on the PC. Use `adb push`/`pull`
   instead, or remove the flag.
 - **Boot is at least 5 s slower.** `adb` runs `sleep 5` before binding the USB
   controller, on the boot path (S10share). **Never record a boot timing with
@@ -204,7 +205,7 @@ On a spare card flashed with the stock Starling 3.1.3 image (or StarFling
 - [Y] Boots to the RetroFE menu (first boot resizes partitions and takes longer)
 - [Y] D-pad and A/B respond; a game launches and exits back to the menu
 - [Y] Power off in a game, power on: the same game resumes
-- [Y] MENU → MOUNT USB shows the drive on Windows
+- [Y] MENU → USB MODE → A shows the drive on Windows
 - [Y] SELECT+START at power-on enters Recovery; 
 - [Y] EXIT RECOVERY boots normally (6 of 7 tries; the first try stayed in Recovery and needed a hard reset, the next 6 rebooted normally. Task 0.5)
 - [Y] With `/mnt/adb` set: `adb shell`, `adb push`, `rw`/`ro` all work from WSL2 (via Windows `adb.exe`, section 4; usbipd fails)
@@ -223,7 +224,7 @@ writes a folder `starfling-boot/NNN/` about 40 s after power-on and shows
 **"Boot data NNN saved"** on screen. Without the folder nothing is recorded
 and the boot behaves as before.
 
-- On: MENU → MOUNT USB, create the folder `starfling-boot` in Explorer,
+- On: MENU → USB MODE → A, create the folder `starfling-boot` in Explorer,
   eject. Or `adb shell mkdir /mnt/starfling-boot`.
 - Off: delete the folder.
 - Bootchart (optional, never on timing boots): also create an empty file
@@ -265,7 +266,7 @@ These are warm reboots, not power-ons. On the kernel clock they match
 K's cold boots (menu accepts input 3.93 and 4.04 s vs a cold median of
 3.94 s), but they say nothing about pre-kernel time. If a boot hangs, the
 round stops there, without adb; K then deletes `autoround` and recreates
-`adb` over MOUNT USB (or SELECT+START → USB MOUNT).
+`adb` over USB (MENU → USB MODE → A, or SELECT+START → USB MOUNT).
 
 ### Measurement round (K)
 
@@ -277,10 +278,10 @@ Before the round:
 
 1. Make sure the build under test is installed (the agent says which `.fwu`
    or image).
-2. MENU → MOUNT USB. On the drive: delete `adb` if present; create the
+2. MENU → USB MODE → A. On the drive: delete `adb` if present; create the
    folder `starfling-boot` if missing, and delete any `NNN` folders inside
    it (keep the folder); make sure there is no `bootchart` file in it.
-   Eject on the PC, then exit MOUNT USB on the device.
+   Eject on the PC, then press A twice on the device.
 3. Charge the device and keep it at room temperature. Use the reference card
    (Kodak 64 GB) with the same ROMs, Favorites and Recently Played as before.
 4. Copy `docs/starfling/boot-timing-template.csv` and fill in the `round`
@@ -322,7 +323,7 @@ does not apply.
 | `t_game_s` | First frame of moving gameplay (game path) |
 | `notes` | Anything unusual (a stall, a wrong screen, a retry) |
 
-After the round: MENU → MOUNT USB, copy the whole `starfling-boot` folder
+After the round: MENU → USB MODE → A, copy the whole `starfling-boot` folder
 and the CSV to the PC (for example `C:\Users\krayh\Downloads\`), and tell
 the agent where they are. To give the agent adb again, create the `adb` file
 (section 3).

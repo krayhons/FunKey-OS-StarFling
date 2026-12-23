@@ -48,7 +48,11 @@ These improvements come from, or build upon,
 - **Auto power-off** (from plorpOS): turns the Nano off when left idle in the
   menu for 1, 2, 5, 10 or 30 minutes, or never. The default is 10.
 - **USB mode** (based on plorpOS): choose what happens when you connect to a
-  computer: USB DRIVE or ADB.
+  computer: USB DRIVE or ADB. With USB DRIVE, press **A** on the same page to
+  mount the card. There is no separate MOUNT USB page anymore.
+- **The menu remembers where you were.** After a restart it opens on the same
+  system, with your last game selected in its list.
+- **Systems without games are hidden.** They appear once you add games.
 - **Screenshots** are now in an easy-to-find `Screenshots` folder, as in plorpOS.
   Your old ones move there when you take the first new one.
 

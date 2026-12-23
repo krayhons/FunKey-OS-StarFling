@@ -1,0 +1,360 @@
+RetroFE: return to the last place in the menus after a restart
+
+The menus always started at Favorites. Keep the main menu entry, and the
+list visited last with its playlist and selected game, in last_place.txt in
+RetroFE's folder on the share partition. It is written at power-off, when a
+game starts and when RetroFE quits, and only if it changed. After a restart
+the main menu opens on that entry, and the list on that game when entered.
+
+diff --git a/RetroFE/Source/CMakeLists.txt b/RetroFE/Source/CMakeLists.txt
+index a48c624..380e172 100755
+--- a/RetroFE/Source/CMakeLists.txt
++++ b/RetroFE/Source/CMakeLists.txt
+@@ -135,6 +135,7 @@ set(RETROFE_HEADERS
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfoBuilder.h"
+ 	"${RETROFE_DIR}/Source/Collection/Item.h"
+ 	"${RETROFE_DIR}/Source/Collection/RecentlyPlayed.h"
++	"${RETROFE_DIR}/Source/Menu/LastPlace.h"
+ 	"${RETROFE_DIR}/Source/Collection/MenuParser.h"
+ 	"${RETROFE_DIR}/Source/Control/UserInput.h"
+ 	"${RETROFE_DIR}/Source/Control/InputHandler.h"
+@@ -192,6 +193,7 @@ set(RETROFE_SOURCES
+ 	"${RETROFE_DIR}/Source/Collection/CollectionInfoBuilder.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/Item.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/RecentlyPlayed.cpp"
++	"${RETROFE_DIR}/Source/Menu/LastPlace.cpp"
+ 	"${RETROFE_DIR}/Source/Collection/MenuParser.cpp"
+ 	"${RETROFE_DIR}/Source/Control/UserInput.cpp"
+ 	"${RETROFE_DIR}/Source/Control/JoyAxisHandler.cpp"
+diff --git a/RetroFE/Source/Graphics/Page.cpp b/RetroFE/Source/Graphics/Page.cpp
+index 413689f..dc20bf6 100755
+--- a/RetroFE/Source/Graphics/Page.cpp
++++ b/RetroFE/Source/Graphics/Page.cpp
+@@ -560,6 +560,26 @@ void Page::setScrollOffsetIndex(unsigned int i)
+ }
+ 
+ 
++// Select the item with this name, if the list has it. Like
++// setScrollOffsetIndex(), to be followed by onNewItemSelected().
++bool Page::scrollToItem(const std::string &name)
++{
++    if(!(activeMenu_.size() > 0 && activeMenu_[0])) return false;
++    const unsigned int size  = getCollectionSize();
++    const unsigned int start = getScrollOffsetIndex();
++    for(unsigned int i = 0; i < size; ++i)
++    {
++        Item *item = activeMenu_[0]->getItemByOffset(i);
++        if(item && item->name == name)
++        {
++            setScrollOffsetIndex((start + i) % size);
++            return true;
++        }
++    }
++    return false;
++}
++
++
+ unsigned int Page::getScrollOffsetIndex()
+ {
+     if(!(activeMenu_.size() > 0 && activeMenu_[0])) return -1;
+diff --git a/RetroFE/Source/Graphics/Page.h b/RetroFE/Source/Graphics/Page.h
+index 4b51e62..d35a0c5 100755
+--- a/RetroFE/Source/Graphics/Page.h
++++ b/RetroFE/Source/Graphics/Page.h
+@@ -80,6 +80,7 @@ public:
+     Item *getPreviousSelectedItem(int offset);
+     void removeSelectedItem();
+     void setScrollOffsetIndex(unsigned int i);
++    bool scrollToItem(const std::string &name);
+     unsigned int getScrollOffsetIndex();
+     bool isIdle();
+     bool mustRender();
+diff --git a/RetroFE/Source/Menu/LastPlace.cpp b/RetroFE/Source/Menu/LastPlace.cpp
+new file mode 100644
+index 0000000..bc0b13a
+--- /dev/null
++++ b/RetroFE/Source/Menu/LastPlace.cpp
+@@ -0,0 +1,133 @@
++/* This file is part of RetroFE.
++ *
++ * RetroFE is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * RetroFE is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with RetroFE.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++#include "LastPlace.h"
++#include "../Database/Configuration.h"
++#include "../Utility/Utils.h"
++#include <csignal>
++#include <cstdio>
++#include <cstring>
++#include <fstream>
++#include <fcntl.h>
++#include <unistd.h>
++
++std::string LastPlace::mainItem;
++std::string LastPlace::collection;
++std::string LastPlace::playlist;
++std::string LastPlace::item;
++
++/* The power button arrives as a signal at any moment, so what save() needs is
++ * always ready in plain memory: note() fills the text that is not in use and
++ * then switches to it. */
++static const size_t TEXT_SIZE = 1024;
++static const size_t PATH_SIZE = 512;
++static char texts[2][TEXT_SIZE];
++static size_t textSizes[2];
++static volatile sig_atomic_t current = 0;
++static char savedText[TEXT_SIZE];
++static size_t savedSize = 0;
++static char path[PATH_SIZE];
++static char newPath[PATH_SIZE];
++
++static std::string readLine(std::ifstream &stream)
++{
++    std::string line;
++    std::getline(stream, line);
++    if(!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
++    return line;
++}
++
++static bool setText(int index, const std::string &text)
++{
++    if(text.size() > TEXT_SIZE) return false;
++    memcpy(texts[index], text.data(), text.size());
++    textSizes[index] = text.size();
++    return true;
++}
++
++static std::string toText(const std::string &mainItem, const std::string &collection, const std::string &playlist, const std::string &item)
++{
++    return mainItem + "\n" + collection + "\n" + playlist + "\n" + item + "\n";
++}
++
++void LastPlace::load()
++{
++    if(Configuration::userPath.empty()) return;
++    const std::string file = Utils::combinePath(Configuration::userPath, "last_place.txt");
++    if(file.size() + sizeof(".new") > PATH_SIZE) return;
++    strcpy(path, file.c_str());
++    strcpy(newPath, (file + ".new").c_str());
++
++    std::ifstream stream(path);
++    if(!stream.good()) return;
++    mainItem   = readLine(stream);
++    collection = readLine(stream);
++    playlist   = readLine(stream);
++    item       = readLine(stream);
++
++    const std::string text = toText(mainItem, collection, playlist, item);
++    if(setText(current, text))
++    {
++        memcpy(savedText, text.data(), text.size());
++        savedSize = text.size();
++    }
++}
++
++void LastPlace::note(const std::string &nowCollection, const std::string &nowPlaylist, const std::string &nowItem, bool mainMenu)
++{
++    static std::string lastCollection, lastPlaylist, lastItem;
++    if(nowItem == lastItem && nowCollection == lastCollection && nowPlaylist == lastPlaylist) return;
++    lastCollection = nowCollection;
++    lastPlaylist   = nowPlaylist;
++    lastItem       = nowItem;
++
++    /* The list visited last stays part of the place in the main menu too */
++    static std::string main = mainItem, list = collection, listPlaylist = playlist, listItem = item;
++    if(mainMenu)
++    {
++        main = nowItem;
++    }
++    else
++    {
++        list         = nowCollection;
++        listPlaylist = nowPlaylist;
++        listItem     = nowItem;
++    }
++    const std::string text = toText(main, list, listPlaylist, listItem);
++    const int next = 1 - current;
++    if(setText(next, text)) current = next;
++}
++
++void LastPlace::save()
++{
++    const int index = current;
++    const size_t size = textSizes[index];
++    if(size == 0 || path[0] == '\0') return;
++    if(size == savedSize && memcmp(texts[index], savedText, size) == 0) return;
++
++    /* A new file renamed over the old one, so a power loss leaves one of the
++     * two. No fsync: powerdown syncs the card. */
++    const int fd = open(newPath, O_WRONLY | O_CREAT | O_TRUNC, 0644);
++    if(fd < 0) return;
++    const bool written = write(fd, texts[index], size) == (ssize_t)size;
++    if(close(fd) != 0 || !written || rename(newPath, path) != 0)
++    {
++        unlink(newPath);
++        return;
++    }
++    memcpy(savedText, texts[index], size);
++    savedSize = size;
++}
+diff --git a/RetroFE/Source/Menu/LastPlace.h b/RetroFE/Source/Menu/LastPlace.h
+new file mode 100644
+index 0000000..91f6474
+--- /dev/null
++++ b/RetroFE/Source/Menu/LastPlace.h
+@@ -0,0 +1,38 @@
++/* This file is part of RetroFE.
++ *
++ * RetroFE is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation, either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * RetroFE is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with RetroFE.  If not, see <http://www.gnu.org/licenses/>.
++ */
++#pragma once
++
++#include <string>
++
++/* Where the user is in the menus, kept on the card over a restart
++ * (StarFling): the entry of the main menu, and the list visited last with its
++ * playlist and selected item. Names, not positions, so that added or
++ * removed games do not shift it. */
++class LastPlace
++{
++public:
++    static void load();
++    /* Called for every idle frame; does nothing while the place is the same */
++    static void note(const std::string &collection, const std::string &playlist, const std::string &item, bool mainMenu);
++    /* Safe in a signal handler. Writes only if the place has changed. */
++    static void save();
++
++    /* As loaded; empty if there was none */
++    static std::string mainItem;
++    static std::string collection;
++    static std::string playlist;
++    static std::string item;
++};
+diff --git a/RetroFE/Source/Menu/MenuMode.cpp b/RetroFE/Source/Menu/MenuMode.cpp
+index 9be32f3..f3693dc 100755
+--- a/RetroFE/Source/Menu/MenuMode.cpp
++++ b/RetroFE/Source/Menu/MenuMode.cpp
+@@ -1,4 +1,5 @@
+ #include "MenuMode.h"
++#include "LastPlace.h"
+ #include "../Utility/Utils.h"
+ #include <iostream>
+ #include <cerrno>
+@@ -1597,6 +1598,7 @@ int MenuMode::launch( )
+ 								menu_screen_refresh(menuItem, prevItem, scroll, menu_confirmation, 1);
+ 
+ 								/// ----- Shell cmd ----
++								LastPlace::save();
+ 								sprintf(shell_cmd, "%s", SHELL_CMD_POWERDOWN);
+ 								system(shell_cmd);
+ 								return MENU_RETURN_EXIT;
+diff --git a/RetroFE/Source/RetroFE.cpp b/RetroFE/Source/RetroFE.cpp
+index ce2fa15..6c149fb 100755
+--- a/RetroFE/Source/RetroFE.cpp
++++ b/RetroFE/Source/RetroFE.cpp
+@@ -24,6 +24,7 @@
+ #include "Execute/Launcher.h"
+ #include "Menu/Menu.h"
+ #include "Menu/MenuMode.h"
++#include "Menu/LastPlace.h"
+ #include "Utility/BootMark.h"
+ #include "Utility/Log.h"
+ 
+@@ -507,6 +508,13 @@ void RetroFE::run( )
+                             BootMark::mark( "menu accepts input" );
+                             menuIdleMarked = true;
+                         }
++                        Item *placeItem = currentPage_->getSelectedItem( );
++                        if ( placeItem )
++                        {
++                            const std::string placeCollection = currentPage_->getCollectionName( );
++                            LastPlace::note( placeCollection, currentPage_->getPlaylistName( ), placeItem->name,
++                                             placeCollection == firstCollection );
++                        }
+                         state = processUserInput( currentPage_ );
+                         if ( state != RETROFE_IDLE && !firstInputMarked )
+                         {
+@@ -590,6 +598,7 @@ void RetroFE::run( )
+                     BootMark::mark( "collection loaded " + firstCollection );
+ 
+                     currentPage_->pushCollection(info);
++                    LastPlace::load( );
+ 
+                     bool autoFavorites = true;
+                     config_.getProperty( "autoFavorites", autoFavorites );
+@@ -603,6 +612,17 @@ void RetroFE::run( )
+                         currentPage_->selectPlaylist("all"); // Switch to all games playlist
+                     }
+ 
++                    // Back to the entry selected before the restart. Its list
++                    // opens where it was left, once, when it is entered.
++                    if ( !LastPlace::mainItem.empty( ) )
++                    {
++                        currentPage_->scrollToItem( LastPlace::mainItem );
++                    }
++                    if ( !LastPlace::collection.empty( ) )
++                    {
++                        lastMenuPlaylists_[LastPlace::collection] = LastPlace::playlist;
++                    }
++
+                     currentPage_->onNewItemSelected( );
+                     currentPage_->reallocateMenuSpritePoints( );
+                     BootMark::mark( "menu built" );
+@@ -795,6 +815,10 @@ void RetroFE::run( )
+                 {
+                     currentPage_->setScrollOffsetIndex( lastMenuOffsets_[nextPageName] );
+                 }
++                else if ( rememberMenu && nextPageName == LastPlace::collection )
++                {
++                    currentPage_->scrollToItem( LastPlace::item );
++                }
+ 
+                 currentPage_->onNewItemSelected( );
+                 currentPage_->reallocateMenuSpritePoints( );
+@@ -870,6 +894,7 @@ void RetroFE::run( )
+                 // "played" has to mean "started", and the write is one small
+                 // file on a partition that is about to go idle anyway.
+                 RecentlyPlayed::record( nextPageItem_ );
++                LastPlace::save( );
+                 l.run(nextPageItem_->collectionInfo->name, nextPageItem_);
+ 
+                 launchExit( );
+@@ -1086,6 +1111,7 @@ void RetroFE::run( )
+ 
+         // Start the onExit animation
+         case RETROFE_QUIT_REQUEST:
++            LastPlace::save( );
+             currentPage_->stop( );
+             state = RETROFE_QUIT;
+             break;
+@@ -1933,6 +1959,8 @@ void RetroFE::handle_sigusr1(int sig)
+ /* Quick save and turn off the console */
+ void RetroFE::quick_poweroff()
+ {
++    LastPlace::save();
++
+     /* Send command to cancel any previously scheduled powerdown */
+     if (popen(SHELL_CMD_POWERDOWN_HANDLE, "r") == NULL)
+     {
