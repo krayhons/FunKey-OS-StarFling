@@ -223,13 +223,8 @@ computer.
 See [`docs/BUILDING.md`](docs/BUILDING.md). You only need it to change StarFling;
 to use it, download a release and follow [Install](#install).
 
-## Branches
-
-| Branch | Console | |
-| --- | --- | --- |
-| `master` | Anbernic RG Nano | StarFling — based on Starling, which tracks upstream `rg_nano` |
-| `funkey-s` | FunKey S | where Favorites was first written; tracks upstream `master`, not maintained |
+## Other consoles
 
 Favorites itself is device-independent: it touches RetroFE, collections and
-theme artwork, none of which the console branches modify. Porting it to
+theme artwork, none of which upstream's console branches modify. Porting it to
 `q36_mini` or `gba_mini` would be the same operation.
