@@ -1,0 +1,254 @@
+gmenu2x: mount the card from the USB MODE page
+
+The same change as in RetroFE's copy of this menu: no MOUNT USB page; with
+USB MODE on USB DRIVE, A lends the card to the computer at once, and A again
+asks before taking it back.
+
+diff --git a/src/funkeymenu.cpp b/src/funkeymenu.cpp
+index e20e9c5..9692047 100644
+--- a/src/funkeymenu.cpp
++++ b/src/funkeymenu.cpp
+@@ -569,14 +569,6 @@ void FunkeyMenu::add_menu_zone(ENUM_MENU_TYPE menu_type){
+ 		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);
+ 		break;
+-	case MENU_TYPE_USB:
+-		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB\n");
+-		/// ------ Text ------
+-		/*text_surface = render_menu_title("USB", "存储", text_color);
+-		text_pos.x = (surface->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+-		text_pos.y = surface->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+-		SDL_BlitSurface(text_surface, NULL, surface, &text_pos);*/
+-		break;
+ 	case MENU_TYPE_USB_MODE:
+ 		MENU_DEBUG_PRINTF("Init MENU_TYPE_USB_MODE\n");
+ 		/// ------ Text ------
+@@ -628,8 +620,6 @@ void FunkeyMenu::init_menu_zones(){
+ 	//add_menu_zone(MENU_TYPE_ASPECT_RATIO);
+ 	/// Init Exit Menu
+ 	//add_menu_zone(MENU_TYPE_EXIT);
+-	/// Init USB Menu
+-	add_menu_zone(MENU_TYPE_USB);
+ 	/// Init USB Mode Menu
+ 	add_menu_zone(MENU_TYPE_USB_MODE);
+ 	/// Init Launcher Menu
+@@ -649,6 +639,30 @@ void FunkeyMenu::toggle_usb_mode(){
+ 	}
+ }
+ 
++/* A on the USB MODE page: lend the card to the computer, or take it back. The
++ * cable may have been plugged in after the menu opened, and a switch from adb
++ * takes a few seconds, so look for the computer for a while. */
++#define USB_CONNECT_TRIES       10
++#define USB_CONNECT_WAIT_MS     300
++void FunkeyMenu::toggle_usb_sharing(){
++	if(!usb_sharing){
++		usb_data_connected = executeRawPath(SHELL_CMD_SHARE_IS_USB_DATA_CONNECTED);
++		for(int i = 1; !usb_data_connected && i < USB_CONNECT_TRIES; i++){
++			SDL_Delay(USB_CONNECT_WAIT_MS);
++			usb_data_connected = executeRawPath(SHELL_CMD_SHARE_IS_USB_DATA_CONNECTED);
++		}
++		if(!usb_data_connected){
++			return;
++		}
++	}
++	if(executeRawPath(usb_sharing?SHELL_CMD_SHARE_STOP:SHELL_CMD_SHARE_START)){
++		usb_sharing = !usb_sharing;
++	}
++	else{
++		MENU_ERROR_PRINTF("Failed to %s the card\n", usb_sharing?"eject":"mount");
++	}
++}
++
+ void FunkeyMenu::init_menu_system_values(){
+ 	FILE *fp;
+ 	char res[100];
+@@ -703,18 +717,14 @@ void FunkeyMenu::init_menu_system_values(){
+ 	/** Sanity check if usb not connected */
+ 	if(!usb_data_connected){
+ 		usb_sharing = 0;
+-
+-		if(idx_menus[menuItem] == MENU_TYPE_USB){
+-			menuItem = 0;
+-		}
+ 	}
+ 
+ 	/** Sanity check if currently in USB sharing (should not happen) */
+ 	if(usb_sharing){
+ 
+-		/// Force USB menu to launch
++		/// Force USB MODE menu to launch
+ 		for(int cur_idx=0; cur_idx < nb_menu_zones; cur_idx++){
+-			if(idx_menus[cur_idx] == MENU_TYPE_USB){
++			if(idx_menus[cur_idx] == MENU_TYPE_USB_MODE){
+ 				menuItem = cur_idx;
+ 				printf("USB mounted, setting menu item to %d\n", menuItem);
+ 				break;
+@@ -842,37 +852,39 @@ void FunkeyMenu::menu_screen_refresh(int menuItem, int prevItem, int scroll, uin
+ 			break;
+ 
+ 		case MENU_TYPE_USB_MODE:
+-			text_surface = render_menu_info(usb_mode_adb?"< ADB >":"< USB DRIVE >", NULL, text_color);
+-			text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+-			text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+-			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
+-			break;
+-
+-		case MENU_TYPE_USB:
+-			/// ---- Write slot -----
+-			sprintf(text_tmp, "%s USB", usb_sharing?"EJECT":"MOUNT");
+-			text_surface = render_menu_title(text_tmp, usb_sharing?"弹出":"挂载", text_color);
++			if(usb_sharing){
++				text_surface = render_menu_info("CARD MOUNTED", NULL, text_color);
++			}
++			else{
++				text_surface = render_menu_info(usb_mode_adb?"< ADB >":"< USB DRIVE >", NULL, text_color);
++			}
+ 			text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+ 			text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2;
+ 			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
+ 
++			/// ---- What A does; nothing with adb -----
++			if(usb_mode_adb && !usb_sharing){
++				break;
++			}
++			SDL_FreeSurface(text_surface);
+ 			if(menu_action){
+-				sprintf(text_tmp, "in progress ...");
+-				text_surface = render_menu_info(text_tmp, "处理中", text_color);
+-				text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+-				text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+-				SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
++				text_surface = render_menu_info("in progress ...", "处理中", text_color);
+ 			}
+ 			else if(menu_confirmation){
+-				sprintf(text_tmp, "Are you sure ?");
+-				text_surface = render_menu_info(text_tmp, "确定吗", text_color);
+-				text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
+-				text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
+-				SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
++				text_surface = render_menu_info("Are you sure ?", "确定吗", text_color);
++			}
++			else if(usb_sharing){
++				text_surface = render_menu_info("A: EJECT", "弹出", text_color);
++			}
++			else if(usb_data_connected){
++				text_surface = render_menu_info("A: MOUNT", "挂载", text_color);
+ 			}
+ 			else{
+-					///Nothing
++				text_surface = render_menu_info("NOT CONNECTED", NULL, text_color);
+ 			}
++			text_pos.x = (draw_screen->w - MENU_ZONE_WIDTH)/2 + (MENU_ZONE_WIDTH - text_surface->w)/2;
++			text_pos.y = draw_screen->h - MENU_ZONE_HEIGHT/2 - text_surface->h/2 + 2*padding_y_from_center_menu_zone;
++			SDL_BlitSurface(text_surface, NULL, draw_screen, &text_pos);
+ 			break;
+ 
+ 		case MENU_TYPE_LAUNCHER:
+@@ -1030,12 +1042,6 @@ int FunkeyMenu::launch( )
+ 						menuItem++;
+ 						if (menuItem>=nb_menu_zones) menuItem=0;
+ 
+-						/// Skip if usb menu if usb not connected
+-						if(idx_menus[menuItem] == MENU_TYPE_USB && !usb_data_connected){
+-							menuItem++;
+-							if (menuItem>=nb_menu_zones) menuItem=0;
+-						}
+-
+ 						start_scroll=1;
+ 
+ 						/// ------ Reset menu confirmation ------
+@@ -1057,12 +1063,6 @@ int FunkeyMenu::launch( )
+ 						menuItem--;
+ 						if (menuItem<0) menuItem=nb_menu_zones-1;
+ 
+-						/// Skip if usb menu if usb not connected
+-						if(idx_menus[menuItem] == MENU_TYPE_USB && !usb_data_connected){
+-							menuItem--;
+-							if (menuItem<0) menuItem=nb_menu_zones-1;
+-						}
+-
+ 						start_scroll=-1;
+ 
+ 						/// ------ Reset menu confirmation ------
+@@ -1122,7 +1122,7 @@ int FunkeyMenu::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
+-						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE && !usb_sharing){
+ 							toggle_usb_mode();
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+@@ -1185,7 +1185,7 @@ int FunkeyMenu::launch( )
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+ 						}
+-						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE){
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE && !usb_sharing){
+ 							toggle_usb_mode();
+ 							/// ------ Refresh screen ------
+ 							screen_refresh = 1;
+@@ -1232,32 +1232,20 @@ int FunkeyMenu::launch( )
+ 								screen_refresh = 1;
+ 							}
+ 						}
+-						else if(idx_menus[menuItem] == MENU_TYPE_USB){
+-							MENU_DEBUG_PRINTF("USB %s\n", usb_sharing?"unmount":"mount");
+-							if(menu_confirmation){
+-								MENU_DEBUG_PRINTF("%s USB - confirmed\n", usb_sharing?"Unmount":"Mount");
++						else if(idx_menus[menuItem] == MENU_TYPE_USB_MODE && (usb_sharing || !usb_mode_adb)){
++							/// ------ One press mounts; ejecting asks first ------
++							if(usb_sharing && !menu_confirmation){
++								MENU_DEBUG_PRINTF("Eject USB - asking confirmation\n");
++								menu_confirmation = 1;
++							}
++							else{
+ 								/// ----- Refresh screen ----
+ 								menu_screen_refresh(menuItem, prevItem, scroll, menu_confirmation, 1);
+-
+-								/// ----- Shell cmd ----
+-								/*system(usb_sharing?SHELL_CMD_SHARE_STOP:SHELL_CMD_SHARE_START);*/
+-								bool res = executeRawPath(usb_sharing?SHELL_CMD_SHARE_STOP:SHELL_CMD_SHARE_START);
+-								if (!res) {
+-									MENU_ERROR_PRINTF("Failed to run command %s\n", shell_cmd);
+-								}
+-								else{
+-									usb_sharing = !usb_sharing;
+-								}
+-
+-								/// ------ Refresh screen ------
++								toggle_usb_sharing();
+ 								menu_confirmation = 0;
+-								screen_refresh = 1;
+-							}
+-							else{
+-								MENU_DEBUG_PRINTF("%s USB - asking confirmation\n", usb_sharing?"Unmount":"Mount");
+-								menu_confirmation = 1;
+-								screen_refresh = 1;
+ 							}
++							/// ------ Refresh screen ------
++							screen_refresh = 1;
+ 						}
+ 						else if(idx_menus[menuItem] == MENU_TYPE_LAUNCHER){
+ 							if(menu_confirmation){
+diff --git a/src/funkeymenu.h b/src/funkeymenu.h
+index a3dd9ab..51e0a8f 100644
+--- a/src/funkeymenu.h
++++ b/src/funkeymenu.h
+@@ -11,7 +11,6 @@ typedef enum{
+     MENU_TYPE_SAVE,
+     MENU_TYPE_LOAD,
+     MENU_TYPE_ASPECT_RATIO,
+-    MENU_TYPE_USB,
+     MENU_TYPE_USB_MODE,
+     MENU_TYPE_LAUNCHER,
+     MENU_TYPE_EXIT,
+@@ -111,6 +110,7 @@ private:
+     static void add_menu_zone(ENUM_MENU_TYPE menu_type);
+     static void init_menu_zones();
+     static void toggle_usb_mode();
++    static void toggle_usb_sharing();
+     static void init_menu_system_values();
+     static void menu_screen_refresh(int menuItem, int prevItem, int scroll, uint8_t menu_confirmation, uint8_t menu_action);
+ 

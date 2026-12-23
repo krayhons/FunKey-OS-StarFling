@@ -154,7 +154,8 @@ configuration files, such as `/etc/fkgpiod.conf`.
 Replaces the OS only — games, saves and favorites are kept.
 
 1. Connect the console to your computer over USB.
-2. In the launcher press **ON/OFF**, select **MOUNT USB**, press **A** twice.
+2. In the launcher press **MENU**, go to **USB MODE**, choose **USB DRIVE** and
+   press **A**.
 3. Copy `FunKey-rootfs-StarFling-0.1.0-RG_Nano.fwu` onto the drive that appears.
 4. **Eject the drive on your computer**, then press **A** twice on the console.
 
