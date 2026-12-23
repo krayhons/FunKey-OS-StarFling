@@ -50,6 +50,8 @@ These improvements come from, or build upon,
 - **USB mode** (based on plorpOS): choose what happens when you connect to a
   computer: USB DRIVE or ADB. With USB DRIVE, press **A** on the same page to
   mount the card. There is no separate MOUNT USB page anymore.
+- **The menu remembers where you were.** After a restart it opens on the same
+  system, with your last game selected in its list.
 - **Screenshots** are now in an easy-to-find `Screenshots` folder, as in plorpOS.
   Your old ones move there when you take the first new one.
 
