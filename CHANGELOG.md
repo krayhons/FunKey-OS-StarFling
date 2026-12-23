@@ -52,6 +52,7 @@ These improvements come from, or build upon,
   mount the card. There is no separate MOUNT USB page anymore.
 - **The menu remembers where you were.** After a restart it opens on the same
   system, with your last game selected in its list.
+- **Systems without games are hidden.** They appear once you add games.
 - **Screenshots** are now in an easy-to-find `Screenshots` folder, as in plorpOS.
   Your old ones move there when you take the first new one.
 
