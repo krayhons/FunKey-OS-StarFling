@@ -67,14 +67,17 @@ clock, but not yet from the button: on video the menu was fully drawn
 3.81 s after the click (card A, old bootloader). #61 has since taken 0.5 s
 off the bootloader; a cold start with it has not been filmed.
 
-- **Merged:** #3, #4, #6-#67, #69, #70 (instrumentation, baseline,
+- **Merged:** #3, #4, #6-#73 (instrumentation, baseline,
   userspace init, RetroFE patches 0020-0030, SDL lazy keymaps, deadline
   I/O scheduler, `share` directory listing, kernel #19/#20, picoarch
   audio after core load, CI kernel pre-fetch, amp warm-up at codec probe,
   USB headphone crackle fix, menu language option, GameBoy default theme, kernel probe waits,
   lighter emulator cores, U-Boot without the SATA wait, faster power-off,
-  pinned cores, matching option lists, upright arcade games, SuperGrafx).
-- **Approved, waiting for CI:** #68 (PICO-8 saves), #71 (Recovery logo).
+  pinned cores, matching option lists, upright arcade games, SuperGrafx,
+  PICO-8 saves, Recovery logo, mounting from USB MODE, last menu place, empty
+  systems hidden).
+- **Released:** 1.0.0 on 2026-12-23. All release checks passed; details in
+  handoff 1.8-2026-12-22.
 - **Device:** the old card was corrupt and a backup carried it forward
   (K, 2026-12-17); 30 ROMs replaced from RomM, 5 removed. The card was
   re-flashed with master and the backup copied back; a later FAT error
@@ -83,8 +86,6 @@ off the bootloader; a cold start with it has not been filmed.
   card is at fault.** At times it adds 8 to 10 ms to every read. Two other
   cards had no slow phase and 0 slow starts in 30. Details in handoff
   1.3-2026-12-21-slow-starts.
-- **Next steps:** merge #68 and #71, one full image from `master` on card B,
-  the release checks in handoff 1.8-2026-12-22, then release 1.0.0.
 - **After 1.0:** a good card of 16 GB or more as the new reference; a filmed
   cold start with the new bootloader; a RetroFE that reads less; shorter amp
   warm-up; rest of 1.5a; updating by copying a folder.
